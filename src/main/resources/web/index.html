@@ -7,9 +7,28 @@
   <link rel="stylesheet" href="/app.css" />
 </head>
 <body>
-  <main class="panel">
+  <main class="panel" id="login-panel">
     <h1>Agent Helper</h1>
-    <p class="lead">Admin console shell. Sign-in and Agents arrive in later stories.</p>
+    <p class="lead">Sign in to manage workers.</p>
+    <label for="user">Username</label>
+    <input id="user" type="text" autocomplete="username" value="admin" />
+    <label for="pass">Password</label>
+    <input id="pass" type="password" autocomplete="current-password" />
+    <div class="row">
+      <button type="button" class="primary" id="login-btn">Continue</button>
+    </div>
+    <p class="err hidden" id="login-err"></p>
   </main>
+  <main class="panel wide hidden" id="session-panel">
+    <h1>Signed in</h1>
+    <p class="lead" id="session-meta"></p>
+    <p class="lead">Agents UI arrives in a later story. Stub API is available at <code>GET /api/agents</code>.</p>
+    <div class="row">
+      <button type="button" id="agents-btn">Probe /api/agents</button>
+      <button type="button" id="logout-btn">Logout</button>
+    </div>
+    <pre class="mono" id="agents-out"></pre>
+  </main>
+  <script src="/app.js"></script>
 </body>
 </html>

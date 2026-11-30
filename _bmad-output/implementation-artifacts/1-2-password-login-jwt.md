@@ -1,6 +1,6 @@
 # Story 1.2: Admin credential store + password login + JWT
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -20,13 +20,13 @@ so that fleet admin APIs and UI are protected without a database.
 
 ## Tasks / Subtasks
 
-- [ ] Auth JSON store under `runtime/` (e.g. `runtime/state/admin-auth.json` or `runtime/config/.admin-auth.json` — prefer helper-only path not in `checkout/`) (AC: #1, #5)
-- [ ] Password hash + verify; default bootstrap once (AC: #1, #5)
-- [ ] Login API aligned with FLEET-UI routes (`/api/auth/login` or equivalent — document chosen paths in Dev Agent Record) (AC: #2–3)
-- [ ] JWT issue/validate (HMAC with secret from env or generated file under runtime; never log secret) (AC: #4, #6)
-- [ ] Protect `/api/*` except login/public static (AC: #4)
-- [ ] Minimal login UI page from mockup screen 1 (AC: UX)
-- [ ] Tests (AC: #7)
+- [x] Auth JSON store under `runtime/` (e.g. `runtime/state/admin-auth.json` or `runtime/config/.admin-auth.json` — prefer helper-only path not in `checkout/`) (AC: #1, #5)
+- [x] Password hash + verify; default bootstrap once (AC: #1, #5)
+- [x] Login API aligned with FLEET-UI routes (`/api/auth/login` or equivalent — document chosen paths in Dev Agent Record) (AC: #2–3)
+- [x] JWT issue/validate (HMAC with secret from env or generated file under runtime; never log secret) (AC: #4, #6)
+- [x] Protect `/api/*` except login/public static (AC: #4)
+- [x] Minimal login UI page from mockup screen 1 (AC: UX)
+- [x] Tests (AC: #7)
 
 ## Dev Notes
 
@@ -53,8 +53,28 @@ so that fleet admin APIs and UI are protected without a database.
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+Bugbot: removed default password from bootstrap log; default-deny `/api/*` with 401; PBKDF2 iteration cap; JWT alg check; owner-only POSIX perms on auth file.
 
 ### Completion Notes List
 
+- Auth file: `<stateDir>/admin-auth.json` (PBKDF2 hash + JWT secret; never commit).
+- Routes: `POST /api/auth/login` → Bearer JWT (1h) with `mustChangePassword` / `mustEnrollTotp`; `GET /api/agents` stub `{agents:[]}` JWT-required; other `/api/*` → 401 without JWT.
+- Default bootstrap username `admin` / password `admin` with `mustChangePassword=true` (password not logged).
+- UI stores JWT in `sessionStorage`.
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/AdminAuthStore.java`
+- `src/main/java/com/agentrunner/admin/AdminJwt.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/java/com/agentrunner/admin/PasswordHasher.java`
+- `src/main/java/com/agentrunner/admin/HttpIo.java`
+- `src/main/java/com/agentrunner/admin/AdminHttpServer.java`
+- `src/main/java/com/agentrunner/App.java`
+- `src/main/resources/web/*`
+- `src/test/java/com/agentrunner/admin/AdminAuthApiTest.java`
+- `src/test/java/com/agentrunner/admin/AdminHttpServerTest.java`

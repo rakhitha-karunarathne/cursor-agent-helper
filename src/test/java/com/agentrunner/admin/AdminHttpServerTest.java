@@ -8,27 +8,32 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class AdminHttpServerTest {
   private final HttpClient client = HttpClient.newBuilder()
       .connectTimeout(Duration.ofSeconds(2))
       .build();
 
+  @TempDir Path stateDir;
+
   @Test
   void getRootServesHtmlShell() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
       HttpResponse<String> response = get(server, "/");
       assertEquals(200, response.statusCode());
       assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
       assertTrue(response.body().contains("Agent Helper"));
+      assertTrue(response.body().contains("Sign in"));
     }
   }
 
   @Test
   void getCssServesStylesheet() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
       HttpResponse<String> response = get(server, "/app.css");
       assertEquals(200, response.statusCode());
       assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/css"));
@@ -38,7 +43,7 @@ class AdminHttpServerTest {
 
   @Test
   void missingAssetIs404() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
       HttpResponse<String> response = get(server, "/no-such-file.js");
       assertEquals(404, response.statusCode());
     }
@@ -46,8 +51,7 @@ class AdminHttpServerTest {
 
   @Test
   void pathTraversalIsRejected() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0)) {
-      // Percent-encoded ".." so the client does not normalize the path away before send.
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
       HttpResponse<String> response = get(server, "/%2e%2e/%2e%2e/pom.xml");
       assertEquals(404, response.statusCode());
       assertNull(AdminHttpServer.resolveClasspathResource("/../../pom.xml"));
