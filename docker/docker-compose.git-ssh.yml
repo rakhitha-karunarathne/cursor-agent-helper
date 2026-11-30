@@ -1,0 +1,12 @@
+# Optional SSH mount override (use with base + git compose files).
+# Usage:
+#   set GIT_SSH_DIR to a host directory containing id_* (or *.pem) and known_hosts
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml -f docker/docker-compose.git-ssh.yml --env-file docker/.env up -d
+#
+# Windows Docker Desktop example:
+#   GIT_SSH_DIR=C:/Users/You/.ssh
+
+services:
+  agent-helper:
+    volumes:
+      - ${GIT_SSH_DIR}:/root/.ssh:ro

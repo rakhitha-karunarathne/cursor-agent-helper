@@ -1,6 +1,11 @@
 # Build
 target/
 
+# Docker Compose secrets (use docker/.env.example as a template)
+docker/.env
+.env
+
+
 # Local clones / tooling checkouts (not part of the product)
 .tools/
 

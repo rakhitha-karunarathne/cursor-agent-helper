@@ -122,7 +122,15 @@ mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-Compose mounts `runtime/config` and `runtime/state`. Default image uses a **mock** `agent` for demos/tests; set a real CLI and API key for production workers.
+Compose mounts `runtime/config` and `runtime/state`. Default image uses a **mock** `agent` for demos/tests.
+
+For real GitHub work (`git` + `gh` with HTTPS token, optional SSH), copy `docker/.env.example` → `docker/.env` and:
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml --env-file docker/.env up --build -d
+```
+
+See [docs/USAGE.md](docs/USAGE.md) (Docker section) and [ADR-014](docs/DECISIONS.md).
 
 ---
 
