@@ -90,6 +90,12 @@
     .tabs { display: flex; gap: 0.25rem; margin-bottom: 1rem; flex-wrap: wrap; }
     .tabs button.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
     .gate-note { font-size: 12px; color: var(--muted); margin-top: 1rem; }
+    .hint { font-size: 12px; color: var(--muted); margin: 0.2rem 0 0; }
+    .check-row {
+      display: flex; align-items: center; gap: 0.5rem;
+      margin-top: 1rem; font-weight: 600;
+    }
+    .check-row input { width: auto; }
     .hidden { display: none !important; }
     .logs {
       font-family: var(--mono); font-size: 12px; background: #0d1117; color: #e6edf3;
@@ -107,8 +113,9 @@
       <button type="button" data-screen="pw">3 Password gate</button>
       <button type="button" data-screen="enroll">4 TOTP enroll</button>
       <button type="button" data-screen="agents">5 Agents</button>
-      <button type="button" data-screen="account">6 Account</button>
-      <button type="button" data-screen="logs">7 Logs</button>
+      <button type="button" data-screen="add">6 Add agent</button>
+      <button type="button" data-screen="account">7 Account</button>
+      <button type="button" data-screen="logs">8 Logs</button>
     </div>
 
     <section class="screen active" id="screen-login">
@@ -175,7 +182,7 @@
       </header>
       <div class="panel wide">
         <div class="toolbar">
-          <button type="button" class="primary">Add agent</button>
+          <button type="button" class="primary" data-go="add">Add agent</button>
           <button type="button">Refresh</button>
         </div>
         <table>
@@ -211,6 +218,42 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-add">
+      <header class="shell">
+        <div class="brand">Agent Helper</div>
+        <nav>
+          <a href="#" data-go="agents">Agents</a>
+          <a href="#" data-go="account">Account</a>
+        </nav>
+        <span class="spacer"></span>
+        <button type="button" data-go="login">Logout</button>
+      </header>
+      <div class="panel" style="max-width:480px;margin:0">
+        <h1>Add agent</h1>
+        <p class="lead">Clone a repo into <span class="path">checkout/&lt;name&gt;</span> and create a worker config.</p>
+        <label for="add-name">Name</label>
+        <input id="add-name" type="text" placeholder="acme-api" autocomplete="off" />
+        <p class="hint">Letters, digits, <code>.</code> <code>_</code> <code>-</code> only.</p>
+        <label for="add-git">Git URL</label>
+        <input id="add-git" type="text" placeholder="https://github.com/org/repo.git" />
+        <label for="add-branch">Branch <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input id="add-branch" type="text" placeholder="main" />
+        <label class="check-row">
+          <input type="checkbox" checked />
+          Enabled
+        </label>
+        <p class="hint">Helper starts the worker after config lands if enabled.</p>
+        <label for="add-key">API key <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input id="add-key" type="password" autocomplete="new-password" placeholder="Leave blank if unused" />
+        <div class="row">
+          <button type="button" class="primary" id="add-submit">Create agent</button>
+          <button type="button" data-go="agents">Cancel</button>
+        </div>
+        <p class="err hidden" id="add-err">Clone failed: repository not found.</p>
+        <p class="ok hidden" id="add-busy">Cloning…</p>
       </div>
     </section>
 
@@ -287,9 +330,18 @@
   <script>
     const screens = document.querySelectorAll("section.screen");
     const tabBtns = document.querySelectorAll("#dev-tabs button");
+    const addBusy = document.getElementById("add-busy");
+    const addErr = document.getElementById("add-err");
+    const addSubmit = document.getElementById("add-submit");
     function show(id) {
       screens.forEach((s) => s.classList.toggle("active", s.id === "screen-" + id));
       tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.screen === id));
+      if (id === "add") {
+        addBusy.classList.add("hidden");
+        addErr.classList.add("hidden");
+        addSubmit.disabled = false;
+        addSubmit.textContent = "Create agent";
+      }
     }
     document.querySelectorAll("[data-go]").forEach((el) => {
       el.addEventListener("click", (e) => {
@@ -298,6 +350,13 @@
       });
     });
     tabBtns.forEach((b) => b.addEventListener("click", () => show(b.dataset.screen)));
+    addSubmit.addEventListener("click", () => {
+      addErr.classList.add("hidden");
+      addBusy.classList.remove("hidden");
+      addSubmit.disabled = true;
+      addSubmit.textContent = "Cloning…";
+      setTimeout(() => show("agents"), 900);
+    });
   </script>
 </body>
 </html>

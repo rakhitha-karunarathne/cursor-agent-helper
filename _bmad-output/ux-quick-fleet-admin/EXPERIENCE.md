@@ -30,6 +30,7 @@ Compact UX spine for the authenticated ops console: **login**, **password change
 | Password change (gate) | `/password/change` | JWT + `mustChangePassword` | Forced new password; **no** shell nav |
 | TOTP enroll (gate) | `/totp/enroll` | JWT + `mustEnrollTotp` | First device QR + verify; **no** shell nav |
 | Agents (fleet) | `/` | JWT, gates cleared | Worker list / CRUD / logs |
+| Add agent | `/agents/add` (or modal) | JWT | `fleet.create` form — name, git, branch, enabled, api key |
 | Account | `/account` | JWT | Later password change; TOTP **device list** / add / remove |
 | Add TOTP device | `/account/totp/add` (or modal) | JWT | Label + QR + confirm (same enroll UI) |
 
@@ -103,6 +104,15 @@ Empty device list only before first enroll (gate) or if product later allows MFA
 
 Unchanged product shape from `docs/FLEET-UI.md`: table, enable toggle, Add / Edit / Delete / Logs. Workers only.
 
+### G. Add agent — `fleet.create`
+
+1. From Agents toolbar **Add agent** → form (full page or modal; mockup uses full page under shell).
+2. Fields: **Name**, **Git URL**, **Branch** (optional), **Enabled** (default on), **API key** (optional, password).
+3. Hint under name: `[A-Za-z0-9._-]+`. Lead notes checkout lands at `checkout/<name>`.
+4. **Create agent** → button **Cloning…** + disabled until `POST /api/agents` returns.
+5. Success → Agents list (new row). Failure → keep form + server message; re-enable submit.
+6. **Cancel** → Agents with no write.
+
 ## Screens and states
 
 ### Login — credentials (`/login`)
@@ -161,8 +171,17 @@ Unchanged product shape from `docs/FLEET-UI.md`: table, enable toggle, Add / Edi
 | Loading | Table skeleton or “Loading workers…” |
 | Empty | “No workers yet.” + **Add agent** |
 | Error | Banner above table |
-| Cloning | Modal/form busy “Cloning…” |
 | Logs | Panel: stdout/stderr toggle, monospace tail, Refresh |
+
+### Add agent (`/agents/add`)
+
+| State | Treatment |
+|-------|-----------|
+| Default | Shell nav; fields Name, Git URL, Branch, Enabled (checked), API key; **Create agent** + **Cancel** |
+| Validation | Name pattern hint; empty name/git → no POST |
+| Loading | Primary disabled, label **Cloning…** |
+| Error | Inline/server message; form retained |
+| Success | Navigate to Agents |
 
 ## Component patterns (behavioral)
 
