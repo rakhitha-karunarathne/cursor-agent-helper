@@ -17,6 +17,9 @@
   let editAgentName = null;
   let editOriginalWork = null;
   let deleteAgentTarget = null;
+  let logsAgentName = null;
+  let logsStream = "out";
+  const LOGS_TAIL = 500;
 
   function token() { return sessionStorage.getItem(TOKEN_KEY); }
   function setToken(v) { v ? sessionStorage.setItem(TOKEN_KEY, v) : sessionStorage.removeItem(TOKEN_KEY); }
@@ -77,23 +80,29 @@
     show("shell");
     const agents = document.getElementById("agents-view");
     const addAgent = document.getElementById("add-agent-view");
+    const logsView = document.getElementById("logs-view");
     const account = document.getElementById("account-view");
     const navAgents = document.getElementById("nav-agents");
     const navAccount = document.getElementById("nav-account");
     const isAccount = view === "account";
     const isAdd = view === "add";
-    agents.hidden = isAccount || isAdd;
+    const isLogs = view === "logs";
+    agents.hidden = isAccount || isAdd || isLogs;
     addAgent.hidden = !isAdd;
+    logsView.hidden = !isLogs;
     account.hidden = !isAccount;
     navAgents.classList.toggle("active", !isAccount);
     navAccount.classList.toggle("active", isAccount);
-    agentsViewVisible = !isAccount && !isAdd;
+    agentsViewVisible = !isAccount && !isAdd && !isLogs;
     if (isAccount) {
       stopAgentsRefresh();
       loadDevices();
     } else if (isAdd) {
       stopAgentsRefresh();
       resetAddAgentForm();
+    } else if (isLogs) {
+      stopAgentsRefresh();
+      loadAgentLogs();
     } else {
       loadAgents();
       startAgentsRefresh();
@@ -218,7 +227,7 @@
         "<td class=\"actions\">" +
         "<button type=\"button\" class=\"edit-btn\">Edit</button>" +
         "<button type=\"button\" class=\"delete-btn\">Delete</button>" +
-        "<button type=\"button\" disabled title=\"Coming soon\">Logs</button>" +
+        "<button type=\"button\" class=\"logs-btn\">Logs</button>" +
         "</td>";
       tr.children[0].textContent = a.name || "";
       const toggle = tr.querySelector("input.toggle");
@@ -238,6 +247,7 @@
       tr.children[4].textContent = a.hasApiKey ? "Yes" : "No";
       tr.querySelector(".edit-btn").addEventListener("click", () => openEditAgent(a));
       tr.querySelector(".delete-btn").addEventListener("click", () => openDeleteAgent(a));
+      tr.querySelector(".logs-btn").addEventListener("click", () => openAgentLogs(a.name));
       tbody.appendChild(tr);
     });
     if (highlightAgentName) {
@@ -371,6 +381,53 @@
     } finally {
       btn.disabled = false;
     }
+  }
+
+  function syncLogsStreamButtons() {
+    const outBtn = document.getElementById("logs-stdout-btn");
+    const errBtn = document.getElementById("logs-stderr-btn");
+    const isOut = logsStream === "out";
+    outBtn.classList.toggle("primary", isOut);
+    errBtn.classList.toggle("primary", !isOut);
+  }
+
+  function openAgentLogs(name) {
+    logsAgentName = name;
+    logsStream = "out";
+    document.getElementById("logs-title").textContent = "Logs — " + name;
+    document.getElementById("logs-content").textContent = "";
+    err("logs-err");
+    syncLogsStreamButtons();
+    showShell("logs");
+  }
+
+  async function loadAgentLogs() {
+    if (!logsAgentName) return;
+    err("logs-err");
+    const q = "?stream=" + encodeURIComponent(logsStream) + "&tail=" + LOGS_TAIL;
+    const { res, body } = await api(
+      "/api/agents/" + encodeURIComponent(logsAgentName) + "/logs" + q
+    );
+    if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+    if (res.status === 403) {
+      applySession({
+        mustChangePassword: /password/i.test(body.error || ""),
+        mustEnrollTotp: /authenticator/i.test(body.error || "")
+      });
+      return;
+    }
+    if (!res.ok) {
+      err("logs-err", body.error || "Could not load logs.");
+      return;
+    }
+    document.getElementById("logs-content").textContent = body.content || "";
+  }
+
+  function setLogsStream(stream) {
+    if (logsStream === stream) return;
+    logsStream = stream;
+    syncLogsStreamButtons();
+    loadAgentLogs();
   }
 
   async function login() {
@@ -673,6 +730,10 @@
   document.getElementById("add-agent-cancel").addEventListener("click", () => showShell("agents"));
   document.getElementById("nav-agents").addEventListener("click", (e) => { e.preventDefault(); showShell("agents"); });
   document.getElementById("nav-account").addEventListener("click", (e) => { e.preventDefault(); showShell("account"); });
+  document.getElementById("logs-stdout-btn").addEventListener("click", () => setLogsStream("out"));
+  document.getElementById("logs-stderr-btn").addEventListener("click", () => setLogsStream("err"));
+  document.getElementById("logs-refresh-btn").addEventListener("click", () => loadAgentLogs());
+  document.getElementById("logs-back-btn").addEventListener("click", () => showShell("agents"));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopAgentsRefresh();
     else if (agentsViewVisible) startAgentsRefresh();

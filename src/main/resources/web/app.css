@@ -124,3 +124,9 @@ table.agents tr.highlight { background: #ddf4ff; }
   background: #1f2328; color: #fff; padding: 0.55rem 0.9rem; border-radius: 4px;
   font-size: 13px; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
 }
+.logs-toolbar { margin-top: 0; margin-bottom: 0.75rem; }
+.logs {
+  font-family: var(--mono); font-size: 12px; background: #0d1117; color: #e6edf3;
+  padding: 0.75rem; border-radius: 4px; min-height: 12rem; max-height: 28rem;
+  overflow: auto; white-space: pre-wrap; margin: 0;
+}

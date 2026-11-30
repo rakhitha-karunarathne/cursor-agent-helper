@@ -128,12 +128,29 @@ final class AdminApi {
     }
 
     if (path.startsWith("/api/agents/") && path.length() > "/api/agents/".length()) {
-      String rawName = path.substring("/api/agents/".length());
-      if (!rawName.contains("/")
+      String rest = path.substring("/api/agents/".length());
+      // GET /api/agents/{name}/logs
+      if (("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))
+          && rest.endsWith("/logs")
+          && rest.length() > "/logs".length()) {
+        String rawName = rest.substring(0, rest.length() - "/logs".length());
+        if (!rawName.isEmpty() && !rawName.contains("/")) {
+          String name;
+          try {
+            name = java.net.URLDecoder.decode(rawName, java.nio.charset.StandardCharsets.UTF_8);
+          } catch (Exception e) {
+            HttpIo.writeJson(exchange, 400, Map.of("error", "Invalid agent name"));
+            return true;
+          }
+          readAgentLogs(exchange, name);
+          return true;
+        }
+      }
+      if (!rest.contains("/")
           && ("PATCH".equalsIgnoreCase(method) || "DELETE".equalsIgnoreCase(method))) {
         String name;
         try {
-          name = java.net.URLDecoder.decode(rawName, java.nio.charset.StandardCharsets.UTF_8);
+          name = java.net.URLDecoder.decode(rest, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
           HttpIo.writeJson(exchange, 400, Map.of("error", "Invalid agent name"));
           return true;
@@ -283,6 +300,44 @@ final class AdminApi {
       HttpIo.writeJson(exchange, status, Map.of("error", msg));
     } catch (IOException e) {
       HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to delete agent: " + e.getMessage()));
+    }
+  }
+
+  private void readAgentLogs(HttpExchange exchange, String name) throws IOException {
+    String stream = null;
+    Integer tail = null;
+    String query = exchange.getRequestURI().getQuery();
+    if (query != null && !query.isBlank()) {
+      for (String part : query.split("&")) {
+        int eq = part.indexOf('=');
+        String key = eq >= 0 ? part.substring(0, eq) : part;
+        String value = eq >= 0 ? part.substring(eq + 1) : "";
+        try {
+          key = java.net.URLDecoder.decode(key, java.nio.charset.StandardCharsets.UTF_8);
+          value = java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+          // keep raw
+        }
+        if ("stream".equals(key)) {
+          stream = value;
+        } else if ("tail".equals(key) && !value.isBlank()) {
+          try {
+            tail = Integer.parseInt(value.trim());
+          } catch (NumberFormatException e) {
+            HttpIo.writeJson(exchange, 400, Map.of("error", "tail must be a positive integer"));
+            return;
+          }
+        }
+      }
+    }
+    try {
+      Map<String, Object> body = fleet.readLogs(name, stream, tail);
+      HttpIo.writeJson(exchange, 200, body);
+    } catch (IllegalArgumentException e) {
+      String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
+      HttpIo.writeJson(exchange, 400, Map.of("error", msg));
+    } catch (IOException e) {
+      HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to read logs: " + e.getMessage()));
     }
   }
 

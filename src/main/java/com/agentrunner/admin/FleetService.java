@@ -3,6 +3,7 @@ package com.agentrunner.admin;
 import com.agentrunner.ConfigLoader;
 import com.agentrunner.StateStore;
 import com.agentrunner.WorkerConfig;
+import com.agentrunner.WorkerLayout;
 import com.agentrunner.WorkerRuntime;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -27,10 +28,16 @@ final class FleetService {
   private static final ObjectMapper MAPPER = new ObjectMapper()
       .enable(SerializationFeature.INDENT_OUTPUT);
   private static final long GIT_TIMEOUT_SECONDS = 120;
+  /** Default / documented example for {@code fleet.logs} tail lines. */
+  static final int DEFAULT_LOG_TAIL = 500;
+  /** Hard cap so a huge {@code tail=} cannot load unbounded content. */
+  static final int MAX_LOG_TAIL = 5_000;
 
   private final Path configDir;
   private final Path checkoutDir;
+  private final Path stateDir;
   private final StateStore state;
+  private final WorkerLayout layout;
 
   FleetService(Path configDir, Path stateDir) {
     this(configDir, stateDir, defaultCheckoutDir(configDir));
@@ -42,7 +49,9 @@ final class FleetService {
     Objects.requireNonNull(checkoutDir, "checkoutDir");
     this.configDir = configDir.toAbsolutePath().normalize();
     this.checkoutDir = checkoutDir.toAbsolutePath().normalize();
-    this.state = new StateStore(stateDir.toAbsolutePath().normalize());
+    this.stateDir = stateDir.toAbsolutePath().normalize();
+    this.state = new StateStore(this.stateDir);
+    this.layout = new WorkerLayout(this.stateDir);
   }
 
   static Path defaultCheckoutDir(Path configDir) {
@@ -181,6 +190,67 @@ final class FleetService {
       return false;
     }
     return isUnderCheckout(Path.of(workDirectory));
+  }
+
+  /**
+   * {@code fleet.logs}: tail of {@code state/<name>/out.log} or {@code err.log}.
+   * Missing file → empty {@code content}. Path escape → {@link IllegalArgumentException}.
+   *
+   * @param stream {@code out} or {@code err} (null/blank → {@code out})
+   * @param tail max lines (null → {@link #DEFAULT_LOG_TAIL}; capped at {@link #MAX_LOG_TAIL})
+   */
+  Map<String, Object> readLogs(String name, String stream, Integer tail) throws IOException {
+    String safe = requireValidName(name);
+    requireHomeInsideState(safe);
+
+    String resolvedStream = (stream == null || stream.isBlank()) ? "out" : stream.trim();
+    Path candidate;
+    try {
+      candidate = layout.activeLog(safe, resolvedStream);
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException("stream must be out or err");
+    }
+
+    Path logPath = layout.requireInsideHome(safe, candidate);
+    int limit = resolveTail(tail);
+    String content = "";
+    if (Files.isRegularFile(logPath)) {
+      content = tailLines(logPath, limit);
+    }
+
+    String relative = stateDir.relativize(logPath).toString().replace('\\', '/');
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("name", safe);
+    out.put("stream", resolvedStream);
+    out.put("path", relative);
+    out.put("content", content);
+    out.put("tail", limit);
+    return out;
+  }
+
+  private void requireHomeInsideState(String name) {
+    Path home = layout.home(name).toAbsolutePath().normalize();
+    if (!home.startsWith(stateDir) || !stateDir.equals(home.getParent())) {
+      throw new IllegalArgumentException("path escapes worker state home");
+    }
+  }
+
+  static int resolveTail(Integer tail) {
+    if (tail == null) {
+      return DEFAULT_LOG_TAIL;
+    }
+    if (tail < 1) {
+      throw new IllegalArgumentException("tail must be a positive integer");
+    }
+    return Math.min(tail, MAX_LOG_TAIL);
+  }
+
+  private static String tailLines(Path file, int limit) throws IOException {
+    List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+    if (lines.size() <= limit) {
+      return String.join("\n", lines);
+    }
+    return String.join("\n", lines.subList(lines.size() - limit, lines.size()));
   }
 
   private void ensureCheckout(Path target, String gitUrl, String branch) throws IOException {

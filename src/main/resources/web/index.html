@@ -99,6 +99,18 @@
       </table>
     </main>
 
+    <main class="panel wide" id="logs-view" hidden>
+      <h1 id="logs-title">Logs</h1>
+      <p class="err hidden" id="logs-err"></p>
+      <div class="row logs-toolbar">
+        <button type="button" class="primary" id="logs-stdout-btn">stdout</button>
+        <button type="button" id="logs-stderr-btn">stderr</button>
+        <button type="button" id="logs-refresh-btn">Refresh</button>
+        <button type="button" id="logs-back-btn">Back</button>
+      </div>
+      <pre class="logs" id="logs-content" aria-live="polite"></pre>
+    </main>
+
     <main class="panel" id="add-agent-view" hidden>
       <h1>Add agent</h1>
       <p class="lead">Clone a repo into <span class="path">checkout/&lt;name&gt;</span> and create a worker config.</p>
