@@ -11,6 +11,8 @@ Cursor Agent Helper — config-driven supervisor for Cursor My Machines workers 
 | [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md) | Fleet ops (`list` / `create` / `edit` / `delete`) + HTTP |
 | [FLEET-UI.md](./FLEET-UI.md) | Fleet web console UX (auth + Agents) |
 | [../_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md](../_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md) | Detailed UX spine + mockup for login/TOTP/fleet |
+| [../_bmad-output/planning-artifacts/epics.md](../_bmad-output/planning-artifacts/epics.md) | Remaining work: epics + story map |
+| [../_bmad-output/implementation-artifacts/sprint-status.yaml](../_bmad-output/implementation-artifacts/sprint-status.yaml) | Story status tracker |
 | [FLEET-MANAGER.md](./FLEET-MANAGER.md) | Retired fleet-manager meta-agent (historical) |
 
-Admin/implementer skill: `.agents/skills/fleet-admin-workflows/SKILL.md`.
+Admin/implementer skill: `.agents/skills/fleet-admin-workflows/SKILL.md`. Dev stories: `_bmad-output/implementation-artifacts/`.

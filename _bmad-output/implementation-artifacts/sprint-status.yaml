@@ -1,0 +1,21 @@
+# Sprint status — Fleet Admin Console
+# STATUS: backlog | ready-for-dev | in-progress | review | done
+last_updated: 2026-11-30
+
+development_status:
+  epic-1: backlog
+  1-1-admin-http-shell: ready-for-dev
+  1-2-password-login-jwt: backlog
+  1-3-totp-gates: backlog
+  1-4-account-totp-devices: backlog
+  1-5-agents-list-enable: backlog
+  1-6-add-agent: backlog
+  1-7-edit-delete-agent: backlog
+  1-8-agent-logs: backlog
+  1-9-console-docker-usage: backlog
+  epic-1-retrospective: backlog
+
+  epic-2: backlog
+  2-1-cloudflare-tunnel: backlog
+  2-2-worker-os-principal: backlog
+  epic-2-retrospective: backlog

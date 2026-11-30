@@ -9,7 +9,7 @@ updated: 2026-11-30
 
 ## Goal and surfaces
 
-Single-operator fleet console: sign-in, first-login gates, **later password change**, **multi-device TOTP** (add/remove), Agents. Target desktop-first static UI from the Java helper.
+Single-operator fleet console: sign-in, first-login gates, **later password change**, **multi-device TOTP** (add/remove), Agents + **Add agent**. Target desktop-first static UI from the Java helper.
 
 - Experience spine: [`EXPERIENCE.md`](./EXPERIENCE.md) (**wins on conflict**)
 - Click-through structure: [`mockups/console.html`](./mockups/console.html)
@@ -21,7 +21,7 @@ Operator opens console → login → TOTP (if enrolled) → forced password chan
 
 ## States and microcopy
 
-Tables for empty/loading/error/success live in EXPERIENCE § Screens and states (login, TOTP, password gate, enroll, Account, Agents, logs).
+Tables for empty/loading/error/success live in EXPERIENCE § Screens and states (login, TOTP, password gate, enroll, Account, Agents, Add agent, logs).
 
 ## Visual direction and mockups
 
