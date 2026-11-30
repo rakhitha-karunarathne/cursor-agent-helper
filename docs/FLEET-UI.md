@@ -13,9 +13,9 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 
 ## Auth assumptions
 
-- Password + TOTP → short-lived JWT (no “remember me”).
-- Default admin; forced first-login **password change**, then enroll **at least one** TOTP device.
-- **Multiple TOTP devices:** each device has its own secret; login accepts a code from **any** enrolled device. Account can **add** / **remove** devices later (cannot remove the last device until another is added).
+- Password → short-lived JWT; **TOTP only when ≥1 device enrolled** (no “remember me”).
+- Default admin; forced first-login **password change**. TOTP enroll is **optional** (Account).
+- **Multiple TOTP devices:** each device has its own secret; login accepts a code from **any** enrolled device. Account can **add** / **remove** devices (including the last — then login is password-only again).
 - **Later password change** on Account (current + new + confirm), separate from the first-login gate.
 - JWT in memory or `sessionStorage`; on `401` clear token and return to login.
 - Remote access via Cloudflare Tunnel; same UI, no special remote chrome.
@@ -27,7 +27,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 | `/login` | Username + password |
 | `/login/totp` | Mid-auth 6-digit TOTP |
 | `/password/change` | Forced password change (gate; no shell nav) |
-| `/totp/enroll` | First TOTP device (gate; QR + confirm) |
+| `/totp/enroll` | Optional first device (Account; QR + confirm) |
 | `/` | **Agents** home (default after gates) |
 | `/account` | Later password change; TOTP **device list** / add / remove |
 | `/account/totp/add` | Add another TOTP device (or modal on Account) |
@@ -35,7 +35,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 **Shell** (only after gates cleared): product title **Agent Helper**; nav **Agents** | **Account**; **Logout**. No sidebar. No Ask link.
 
 ```
-/login → /login/totp? → /password/change? → /totp/enroll? → / (Agents)
+/login → /login/totp? → /password/change? → / (Agents)
                                                       └─ /account
 ```
 
@@ -56,10 +56,10 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 - Shown when `mustChangePassword`. No Agents nav; optional **Sign out**.
 - New + Confirm; **Update password**. Blocks until success.
 
-### TOTP enroll (first device gate)
+### TOTP enroll (optional, Account)
 
-- When device count is 0 (`mustEnrollTotp`). Optional device name (default “Primary”).
-- QR + manual secret (copy) + confirm code; **Enable authenticator**. No skip.
+- Not a login gate. Add from Account when desired (first device needs no existing TOTP; later devices need password + code).
+- QR + manual secret (copy) + confirm code; **Enable authenticator**.
 
 ### Account — password (anytime)
 
@@ -71,7 +71,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 - Table: **Name**, **Added**, **Remove**.
 - **Add device** → password (+ existing TOTP if any) → name → QR/secret → confirm → row added.
 - **Remove** → confirm with password + TOTP; codes from that app stop working.
-- **Cannot remove the last device** until another is enrolled (banner explains). Soft cap ~10 devices.
+- Soft cap ~10 devices. Removing the last device returns login to password-only.
 
 ### Agents home — `fleet.list` / partial `fleet.edit`
 

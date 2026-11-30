@@ -72,7 +72,6 @@
   function applySession(body) {
     if (body.token) setToken(body.token);
     if (body.mustChangePassword) { show("pw"); return; }
-    if (body.mustEnrollTotp) { show("enroll"); return; }
     showShell("agents");
   }
 
@@ -189,10 +188,7 @@
     const { res, body } = await api("/api/agents");
     if (res.status === 401) { logout("Session expired. Sign in again."); return; }
     if (res.status === 403) {
-      applySession({
-        mustChangePassword: /password/i.test(body.error || ""),
-        mustEnrollTotp: /authenticator/i.test(body.error || "")
-      });
+      applySession({ mustChangePassword: /password/i.test(body.error || "") });
       return;
     }
     if (!res.ok) {
@@ -410,10 +406,7 @@
     );
     if (res.status === 401) { logout("Session expired. Sign in again."); return; }
     if (res.status === 403) {
-      applySession({
-        mustChangePassword: /password/i.test(body.error || ""),
-        mustEnrollTotp: /authenticator/i.test(body.error || "")
-      });
+      applySession({ mustChangePassword: /password/i.test(body.error || "") });
       return;
     }
     if (!res.ok) {
@@ -591,13 +584,14 @@
     const addBtn = document.getElementById("acct-add-btn");
     addBtn.disabled = devices.length >= maxDevices;
     addBtn.title = devices.length >= maxDevices ? "Device limit reached." : "";
-    if (devices.length === 1) {
-      document.getElementById("acct-dev-banner").textContent =
-        "Add another device before removing this one.";
-      document.getElementById("acct-dev-banner").classList.remove("hidden");
-    } else {
-      document.getElementById("acct-dev-banner").classList.add("hidden");
-    }
+    document.getElementById("acct-dev-banner").classList.add("hidden");
+    const needExisting = devices.length >= 1;
+    ["add-password", "add-existing-code"].forEach((id) => {
+      const el = document.getElementById(id);
+      const label = el.previousElementSibling;
+      el.classList.toggle("hidden", !needExisting);
+      if (label && label.tagName === "LABEL") label.classList.toggle("hidden", !needExisting);
+    });
   }
 
   function resetAddPanel() {
@@ -708,7 +702,6 @@
     const { res, body } = await api("/api/auth/session");
     if (!res.ok) { logout(); return; }
     if (body.mustChangePassword) { show("pw"); return; }
-    if (body.mustEnrollTotp) { show("enroll"); return; }
     if (!body.gatesCleared) { show("login"); return; }
     showShell("agents");
   }

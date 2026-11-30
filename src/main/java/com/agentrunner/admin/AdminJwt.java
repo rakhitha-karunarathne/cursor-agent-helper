@@ -150,7 +150,8 @@ final class AdminJwt {
     }
 
     boolean gatesCleared() {
-      return isFull() && !mustChangePassword && !mustEnrollTotp;
+      // TOTP enroll is optional; only forced password change blocks the console.
+      return isFull() && !mustChangePassword;
     }
   }
 }

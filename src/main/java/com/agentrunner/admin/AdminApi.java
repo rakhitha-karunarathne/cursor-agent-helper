@@ -83,9 +83,9 @@ final class AdminApi {
       return true;
     }
 
-    // Fleet and account device APIs require full purpose + live store gates (not JWT claims alone).
-    if (!c.isFull() || auth.mustChangePassword() || auth.mustEnrollTotp()) {
-      forbidden(exchange, "Complete password and authenticator setup before continuing.");
+    // Fleet and account device APIs require full purpose + password gate cleared (TOTP enroll optional).
+    if (!c.isFull() || auth.mustChangePassword()) {
+      forbidden(exchange, "Change the default password before continuing.");
       return true;
     }
 
@@ -590,8 +590,8 @@ final class AdminApi {
     body.put("username", c.subject());
     body.put("purpose", c.purpose());
     body.put("mustChangePassword", c.mustChangePassword() || auth.mustChangePassword());
-    body.put("mustEnrollTotp", c.mustEnrollTotp() || auth.mustEnrollTotp());
-    body.put("gatesCleared", c.gatesCleared() && !auth.mustChangePassword() && !auth.mustEnrollTotp());
+    body.put("mustEnrollTotp", false);
+    body.put("gatesCleared", c.isFull() && !auth.mustChangePassword());
     HttpIo.writeJson(exchange, 200, body);
   }
 

@@ -42,10 +42,10 @@ class AdminAuthApiTest {
       JsonNode body = mapper.readTree(ok.body());
       assertTrue(body.path("token").asText().length() > 20);
       assertTrue(body.path("mustChangePassword").asBoolean());
-      assertTrue(body.path("mustEnrollTotp").asBoolean());
+      assertFalse(body.path("mustEnrollTotp").asBoolean());
 
       String token = body.path("token").asText();
-      // Gates not cleared yet — fleet APIs forbidden until password + TOTP done.
+      // Password gate blocks fleet until changed; TOTP enroll is optional.
       HttpResponse<String> agents = get(server, "/api/agents", token);
       assertEquals(403, agents.statusCode());
 

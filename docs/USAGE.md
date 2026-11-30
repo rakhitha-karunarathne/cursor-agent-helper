@@ -293,7 +293,7 @@ On a host machine (or the end of a tunnel), keep the default **localhost** bind 
 ### Bootstrap credentials and auth file
 
 - Auth lives at `runtime/admin/admin-auth.json` (sibling of `config/` / `state/` — not under worker state).
-- On first start with no auth file, the process bootstraps username **`admin`** with a default password and sets **must change password**. Change that password on first login, then complete TOTP enroll/verify — both gates must clear before Agents is available. Do not treat the bootstrap password as a long-lived secret.
+- On first start with no auth file, the process bootstraps username **`admin`** with a default password and sets **must change password**. Change that password on first login before Agents is available. TOTP is optional (Account); if any device is enrolled, login requires a code. Do not treat the bootstrap password as a long-lived secret.
 - If an older install still has `runtime/state/admin-auth.json`, the helper moves it to `runtime/admin/` once on startup.
 - Gate pages and auth flow: [FLEET-UI.md](./FLEET-UI.md) (Screens / auth map).
 
@@ -312,7 +312,7 @@ That bind-mounts host `runtime/admin` (and config/state/checkout), so console au
 ### Console smoke checklist
 
 1. `docker compose -f docker/docker-compose.yml up --build -d` (or with persist overlay if you need durable auth).
-2. Open `http://127.0.0.1:7400/` — complete login gates (change default password, enroll/verify TOTP as required).
+2. Open `http://127.0.0.1:7400/` — change the default password; enroll TOTP from Account only if you want it.
 3. Reach **Agents** and exercise the flows you changed; screen/API expectations are in [FLEET-UI.md](./FLEET-UI.md) (Screens / auth map). Completion gate for fleet/admin work: [FLEET-UI.md](./FLEET-UI.md) § Verification.
 4. Fleet/admin code changes still require `bash scripts/test-linux.sh` on local Docker (see §6) — host Windows `mvn test` alone is not enough.
 5. Optional lightweight check: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7400/` should return `200` once the container is up (UI shell only; not a substitute for login/Agents smoke).
