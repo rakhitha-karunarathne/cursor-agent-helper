@@ -98,6 +98,8 @@ class FleetAgentsApiTest {
       assertTrue(alpha.path("running").asBoolean());
       assertTrue(alpha.path("hasApiKey").isBoolean());
       assertTrue(alpha.path("hasApiKey").asBoolean());
+      assertTrue(alpha.has("connectWorkspace"));
+      assertFalse(alpha.path("connectWorkspace").asBoolean());
       assertFalse(alpha.has("api_key"));
       assertFalse(alpha.has("apiKey"));
       assertFalse(list.body().contains("secret-should-not-leak"));
@@ -105,6 +107,7 @@ class FleetAgentsApiTest {
       assertFalse(beta.path("enabled").asBoolean());
       assertFalse(beta.path("running").asBoolean());
       assertFalse(beta.path("hasApiKey").asBoolean());
+      assertFalse(beta.path("connectWorkspace").asBoolean());
 
       HttpResponse<String> patched = patch(server, "/api/agents/alpha", "{\"enabled\":false}", token);
       assertEquals(200, patched.statusCode());
@@ -135,6 +138,7 @@ class FleetAgentsApiTest {
           .put("name", "acme-api")
           .put("gitUrl", gitUrl)
           .put("enabled", true)
+          .put("connectWorkspace", true)
           .put("apiKey", "secret-create-key")
           .toString();
       HttpResponse<String> created = post(server, "/api/agents", bodyJson, token);
@@ -142,6 +146,7 @@ class FleetAgentsApiTest {
       JsonNode body = mapper.readTree(created.body());
       assertEquals("acme-api", body.path("name").asText());
       assertTrue(body.path("enabled").asBoolean());
+      assertTrue(body.path("connectWorkspace").asBoolean());
       assertTrue(body.path("workDirectory").asText().replace('\\', '/')
           .endsWith("/checkout/acme-api")
           || body.path("workDirectory").asText().replace('\\', '/').endsWith("/acme-api"));
@@ -156,6 +161,7 @@ class FleetAgentsApiTest {
       String onDisk = Files.readString(workerJson("acme-api.json"));
       assertTrue(onDisk.contains("secret-create-key"));
       assertTrue(onDisk.contains("\"enabled\"") && onDisk.contains("true"));
+      assertTrue(onDisk.contains("connect_workspace") && onDisk.contains("true"));
     }
   }
 
@@ -174,6 +180,7 @@ class FleetAgentsApiTest {
       String patchJson = mapper.createObjectNode()
           .put("enabled", false)
           .put("workDirectory", "D:/work/gamma-moved")
+          .put("connectWorkspace", true)
           .put("apiKey", "")
           .toString();
       HttpResponse<String> patched = patch(server, "/api/agents/gamma", patchJson, token);
@@ -182,6 +189,7 @@ class FleetAgentsApiTest {
       assertEquals("gamma", body.path("name").asText());
       assertEquals("D:/work/gamma-moved", body.path("workDirectory").asText());
       assertFalse(body.path("enabled").asBoolean());
+      assertTrue(body.path("connectWorkspace").asBoolean());
       assertTrue(body.path("hasApiKey").asBoolean());
       assertFalse(body.has("apiKey"));
       assertFalse(body.has("api_key"));
@@ -190,6 +198,7 @@ class FleetAgentsApiTest {
       String onDisk = Files.readString(workerJson("gamma.json"));
       assertTrue(onDisk.contains("keep-me-secret"));
       assertTrue(onDisk.contains("gamma-moved"));
+      assertTrue(onDisk.contains("connect_workspace") && onDisk.contains("true"));
 
       String snake = mapper.createObjectNode()
           .put("work_directory", "D:/work/gamma-snake")

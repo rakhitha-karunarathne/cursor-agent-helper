@@ -83,6 +83,56 @@ class WorkerOrchestratorTest {
     assertTrue(command.contains("--name"));
     assertTrue(command.contains("demo"));
     assertTrue(command.contains("start"));
+    assertFalse(command.contains("--connect-workspace"));
+  }
+
+  @Test
+  void buildCommandAddsConnectWorkspaceWhenEnabled() {
+    ProcessController controller = new ProcessController("agent", temp.resolve("logs"));
+    List<String> command = controller.buildCommand("demo", "/work", "/data", true);
+    assertTrue(command.contains("--connect-workspace"));
+    int flag = command.indexOf("--connect-workspace");
+    int start = command.indexOf("start");
+    assertTrue(flag > 0 && start > flag);
+  }
+
+  @Test
+  void restartsOnConnectWorkspaceChange() throws Exception {
+    Path configDir = temp.resolve("workers");
+    Path stateDir = temp.resolve("state");
+    Path work = Files.createDirectories(temp.resolve("work"));
+    Files.createDirectories(configDir);
+
+    FakeProcesses processes = new FakeProcesses();
+    WorkerOrchestrator orch = new WorkerOrchestrator(
+        new ConfigLoader(configDir),
+        new StateStore(stateDir),
+        processes
+    );
+
+    Path config = configDir.resolve("alpha.json");
+    Files.writeString(config, """
+        {
+          "work_directory": "%s",
+          "enabled": true,
+          "connect_workspace": false
+        }
+        """.formatted(jsonPath(work)));
+    orch.bootstrap();
+    assertEquals(1, processes.starts.size());
+    assertFalse(processes.starts.get(0).connectWorkspace());
+
+    Files.writeString(config, """
+        {
+          "work_directory": "%s",
+          "enabled": true,
+          "connect_workspace": true
+        }
+        """.formatted(jsonPath(work)));
+    orch.onConfigCreatedOrModified(config);
+    assertEquals(1, processes.stops.size());
+    assertEquals(2, processes.starts.size());
+    assertTrue(processes.starts.get(1).connectWorkspace());
   }
 
   private static String jsonPath(Path path) {
@@ -102,9 +152,16 @@ class WorkerOrchestratorTest {
 
     @Override
     public StartedProcess start(String name, String workDirectory, String apiKey) {
+      return start(name, workDirectory, apiKey, false);
+    }
+
+    @Override
+    public StartedProcess start(
+        String name, String workDirectory, String apiKey, boolean connectWorkspace
+    ) {
       long pid = nextPid.getAndIncrement();
       alive.add(pid);
-      starts.add(new Start(name, workDirectory, pid, apiKey));
+      starts.add(new Start(name, workDirectory, pid, apiKey, connectWorkspace));
       return new StartedProcess(pid, "fake " + name);
     }
 
@@ -119,6 +176,8 @@ class WorkerOrchestratorTest {
       stops.add(pid);
     }
 
-    record Start(String name, String workDirectory, long pid, String apiKey) {}
+    record Start(
+        String name, String workDirectory, long pid, String apiKey, boolean connectWorkspace
+    ) {}
   }
 }

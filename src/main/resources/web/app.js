@@ -137,6 +137,7 @@
     document.getElementById("add-agent-git").value = "";
     document.getElementById("add-agent-branch").value = "";
     document.getElementById("add-agent-enabled").checked = true;
+    document.getElementById("add-agent-connect").checked = false;
     document.getElementById("add-agent-key").value = "";
     err("add-agent-err");
     document.getElementById("add-agent-busy").classList.add("hidden");
@@ -154,7 +155,8 @@
     const branch = document.getElementById("add-agent-branch").value.trim();
     const apiKey = document.getElementById("add-agent-key").value;
     const enabled = document.getElementById("add-agent-enabled").checked;
-    const payload = { name, gitUrl, enabled };
+    const connectWorkspace = document.getElementById("add-agent-connect").checked;
+    const payload = { name, gitUrl, enabled, connectWorkspace };
     if (branch) payload.branch = branch;
     if (apiKey) payload.apiKey = apiKey;
     busy.classList.remove("hidden");
@@ -220,6 +222,7 @@
         "<td><span class=\"badge\"></span></td>" +
         "<td class=\"path\"></td>" +
         "<td></td>" +
+        "<td></td>" +
         "<td class=\"actions\">" +
         "<button type=\"button\" class=\"edit-btn\">Edit</button>" +
         "<button type=\"button\" class=\"delete-btn\">Delete</button>" +
@@ -240,7 +243,8 @@
       const pathCell = tr.children[3];
       pathCell.textContent = truncatePath(path);
       pathCell.title = path;
-      tr.children[4].textContent = a.hasApiKey ? "Yes" : "No";
+      tr.children[4].textContent = a.connectWorkspace ? "Yes" : "No";
+      tr.children[5].textContent = a.hasApiKey ? "Yes" : "No";
       tr.querySelector(".edit-btn").addEventListener("click", () => openEditAgent(a));
       tr.querySelector(".delete-btn").addEventListener("click", () => openDeleteAgent(a));
       tr.querySelector(".logs-btn").addEventListener("click", () => openAgentLogs(a.name));
@@ -287,6 +291,7 @@
     editOriginalWork = agent.workDirectory || "";
     document.getElementById("edit-agent-name").value = agent.name || "";
     document.getElementById("edit-agent-enabled").checked = !!agent.enabled;
+    document.getElementById("edit-agent-connect").checked = !!agent.connectWorkspace;
     document.getElementById("edit-agent-work").value = editOriginalWork;
     document.getElementById("edit-agent-key").value = "";
     err("edit-agent-err");
@@ -306,7 +311,8 @@
     const workDirectory = document.getElementById("edit-agent-work").value.trim();
     const apiKey = document.getElementById("edit-agent-key").value;
     const enabled = document.getElementById("edit-agent-enabled").checked;
-    const payload = { enabled, workDirectory };
+    const connectWorkspace = document.getElementById("edit-agent-connect").checked;
+    const payload = { enabled, workDirectory, connectWorkspace };
     if (apiKey) payload.apiKey = apiKey;
     const btn = document.getElementById("edit-agent-save");
     btn.disabled = true;

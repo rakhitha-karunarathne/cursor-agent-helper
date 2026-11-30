@@ -120,7 +120,8 @@ class WorkerStateIsolationTest {
         "running",
         name + ".json",
         "fake-cmd",
-        "none"
+        "none",
+        false
     );
   }
 }

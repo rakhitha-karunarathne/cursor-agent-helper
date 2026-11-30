@@ -39,11 +39,12 @@ All ops use these workflow IDs and the same file/git mutation path. None invent 
 {
   "work_directory": "D:\\dev\\agent_runner\\runtime\\checkout\\my-repo",
   "enabled": true,
-  "api_key": ""
+  "api_key": "",
+  "connect_workspace": false
 }
 ```
 
-Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). **Name is immutable** (rename = `fleet.delete` + `fleet.create`).
+Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only), `connect_workspace`. **Name is immutable** (rename = `fleet.delete` + `fleet.create`). Changing `connect_workspace` while enabled restarts the worker (same as `work_directory` / auth).
 
 ---
 
@@ -61,7 +62,7 @@ Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). 
 2. For each file, read `work_directory`, `enabled`; set `hasApiKey` if `api_key` is non-empty (do not return the key).
 3. Join `runtime/state/index.json` when present to set `running` (PID / known running entry).
 
-**Outputs:** array of `{ name, workDirectory, enabled, running, hasApiKey }`.
+**Outputs:** array of `{ name, workDirectory, enabled, running, hasApiKey, connectWorkspace }`.
 
 **Errors:** I/O failure reading config/state → fail the call with a clear message.
 
@@ -84,6 +85,7 @@ Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). 
 | `branch` | no | `-b` when cloning / checkout target when repo exists |
 | `enabled` | no | default `true` |
 | `apiKey` | no | written only if supplied |
+| `connectWorkspace` | no | default `false` → JSON `connect_workspace` |
 
 **Preconditions:** `config/workers/<name>.json` must **not** exist. Reject duplicate name.
 
@@ -92,15 +94,15 @@ Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). 
 1. Validate and sanitize `name`.
 2. Target dir: `checkout/<name>/` (absolute).
 3. If that directory is already a git repo: `git fetch` and checkout the requested branch (or default). Else: `git clone <gitUrl> checkout/<name>` (add `-b <branch>` when set).
-4. Write `config/workers/<name>.json` with absolute `work_directory`, `enabled`, optional `api_key`.
+4. Write `config/workers/<name>.json` with absolute `work_directory`, `enabled`, optional `api_key`, `connect_workspace`.
 5. Helper picks up the file within ~1s.
 
-**Outputs:** `{ name, workDirectory, enabled }` plus short note that reconcile is pending.
+**Outputs:** `{ name, workDirectory, enabled, connectWorkspace }` plus short note that reconcile is pending.
 
 **Errors:** name invalid; config exists; clone/fetch/checkout failed; path not writable.
 
 **HTTP:** `POST /api/agents`  
-Body: `{ "name", "gitUrl", "branch?", "enabled?", "apiKey?" }`  
+Body: `{ "name", "gitUrl", "branch?", "enabled?", "apiKey?", "connectWorkspace?" }`  
 Response: `201` + output object.
 
 **UI:** Add agent form (loading “Cloning…”).
@@ -111,7 +113,7 @@ Response: `201` + output object.
 
 **Goal:** Patch allowed fields on an existing worker.
 
-**Inputs:** `name` + patch of only: `enabled`, `workDirectory` / `work_directory`, `apiKey` / `api_key`. Empty `apiKey` means leave unchanged.
+**Inputs:** `name` + patch of only: `enabled`, `workDirectory` / `work_directory`, `apiKey` / `api_key`, `connectWorkspace` / `connect_workspace`. Empty `apiKey` means leave unchanged.
 
 **Preconditions:** `config/workers/<name>.json` exists. Refuse unknown fields and any rename.
 
@@ -120,14 +122,14 @@ Response: `201` + output object.
 1. Load existing JSON.
 2. Apply allowed patch fields.
 3. Write file back.
-4. If `work_directory` changed while enabled, helper restarts the worker (existing behavior).
+4. If `work_directory`, `connect_workspace`, or effective API key changed while enabled, helper restarts the worker.
 
-**Outputs:** `{ name, workDirectory, enabled, hasApiKey }` — never echo the key.
+**Outputs:** `{ name, workDirectory, enabled, hasApiKey, connectWorkspace }` — never echo the key.
 
 **Errors:** missing agent; unknown field; I/O failure.
 
 **HTTP:** `PATCH /api/agents/{name}`  
-Body: `{ "enabled?", "workDirectory?", "apiKey?" }`  
+Body: `{ "enabled?", "workDirectory?", "apiKey?", "connectWorkspace?" }`  
 Response: `200` + output object.
 
 **UI:** Edit panel; enable toggle on the table is a one-field `fleet.edit`.

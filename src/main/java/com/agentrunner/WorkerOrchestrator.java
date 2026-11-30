@@ -104,10 +104,19 @@ public final class WorkerOrchestrator {
     if (current != null && processes.isAlive(current.pid())) {
       boolean sameDir = Objects.equals(current.workDirectory(), config.workDirectory());
       boolean sameAuth = Objects.equals(current.apiKeySource(), config.apiKeyFingerprint());
-      if (sameDir && sameAuth) {
+      boolean sameConnect = current.connectWorkspace() == config.connectWorkspace();
+      if (sameDir && sameAuth && sameConnect) {
         return;
       }
-      stopWorker(name, sameDir ? "api_key changed" : "work_directory changed");
+      String reason;
+      if (!sameDir) {
+        reason = "work_directory changed";
+      } else if (!sameConnect) {
+        reason = "connect_workspace changed";
+      } else {
+        reason = "api_key changed";
+      }
+      stopWorker(name, reason);
     } else if (current != null) {
       running.remove(name);
       state.remove(name);
@@ -130,14 +139,16 @@ public final class WorkerOrchestrator {
           + " (config / " + ApiKeyResolver.HELPER_ENV + " / " + ApiKeyResolver.CURSOR_ENV + ")");
     }
 
-    ProcessController.StartedProcess started = processes.start(name, workDirectory, apiKey);
+    ProcessController.StartedProcess started =
+        processes.start(name, workDirectory, apiKey, config.connectWorkspace());
     WorkerRuntime runtime = WorkerRuntime.running(
         name,
         workDirectory,
         started.pid(),
         loaded.file().toAbsolutePath().toString(),
         started.commandLine(),
-        config.apiKeyFingerprint()
+        config.apiKeyFingerprint(),
+        config.connectWorkspace()
     );
     running.put(name, runtime);
     state.save(runtime);

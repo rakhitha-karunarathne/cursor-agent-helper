@@ -33,7 +33,7 @@ the canonical docs — do not invent parallel operations or a second mutation mo
 - Mutation path is file/git under `runtime/` only; never kill OS processes for
   fleet control.
 - Never return `api_key` values; expose `hasApiKey` only.
-- Name is immutable in MVP; edit fields are `enabled`, `work_directory`, `api_key`.
+- Name is immutable in MVP; edit fields are `enabled`, `work_directory`, `api_key`, `connect_workspace`.
 - Per-worker state home: `runtime/state/<name>/` (`worker.json`, `data/`,
   `out.log`, `err.log`); UI uses `fleet.logs` / `GET /api/agents/{name}/logs`
   (sandbox under that home only).

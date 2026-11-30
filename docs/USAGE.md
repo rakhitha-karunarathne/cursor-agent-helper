@@ -219,7 +219,8 @@ Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only 
 ```json
 {
   "work_directory": "/home/you/my-repo",
-  "enabled": true
+  "enabled": true,
+  "connect_workspace": false
 }
 ```
 
@@ -228,6 +229,7 @@ Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only 
 | `work_directory` | yes | Absolute path; must exist; should be a git checkout with a remote |
 | `enabled` | yes | `true` start/keep; `false` stop |
 | `api_key` | no | If omitted/blank, env cascade is used |
+| `connect_workspace` | no | Default `false` when absent or null. When `true`, spawn adds Cursor CLI `--connect-workspace` |
 
 Worker JSON files under `runtime/config/workers/` are gitignored. Fleet admin is the web UI/API ([FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)); do not commit secrets in worker configs.
 
@@ -239,6 +241,7 @@ Worker JSON files under `runtime/config/workers/` are gitignored. Fleet admin is
 | `enabled: false` | Stop worker |
 | Delete JSON | Stop worker |
 | Change `work_directory` while enabled | Stop old, start new |
+| Change `connect_workspace` while enabled | Restart worker |
 | Change effective API key | Restart worker |
 
 ## 8. Auth cascade

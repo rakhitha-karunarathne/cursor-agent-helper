@@ -91,6 +91,7 @@
             <th>Enabled</th>
             <th>Running</th>
             <th>Work directory</th>
+            <th>Connect workspace</th>
             <th>API key</th>
             <th>Actions</th>
           </tr>
@@ -126,6 +127,10 @@
         Enabled
       </label>
       <p class="hint">Helper starts the worker after config lands if enabled.</p>
+      <label class="check-row">
+        <input type="checkbox" id="add-agent-connect" />
+        Connect workspace (<code>--connect-workspace</code>)
+      </label>
       <label for="add-agent-key">API key <span class="optional">(optional)</span></label>
       <input id="add-agent-key" type="password" autocomplete="new-password" placeholder="Leave blank if unused" />
       <div class="row">
@@ -218,9 +223,13 @@
           <input type="checkbox" id="edit-agent-enabled" />
           Enabled
         </label>
+        <label class="check-row">
+          <input type="checkbox" id="edit-agent-connect" />
+          Connect workspace (<code>--connect-workspace</code>)
+        </label>
         <label for="edit-agent-work">Work directory</label>
         <input id="edit-agent-work" type="text" autocomplete="off" />
-        <p class="hint warn" id="edit-agent-restart-warn">Worker will restart if enabled.</p>
+        <p class="hint warn" id="edit-agent-restart-warn">Worker will restart if enabled (work directory, API key, or connect workspace).</p>
         <label for="edit-agent-key">API key</label>
         <input id="edit-agent-key" type="password" autocomplete="new-password" placeholder="Unchanged" />
         <div class="row">

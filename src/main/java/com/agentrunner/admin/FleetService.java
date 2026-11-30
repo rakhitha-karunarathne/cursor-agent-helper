@@ -89,8 +89,14 @@ final class FleetService {
    * {@code fleet.create}: validate name, clone/fetch into {@code checkout/<name>}, write config.
    * Config is written only after a successful git step — never leaves an enabled worker for a failed clone.
    */
-  Map<String, Object> createAgent(String name, String gitUrl, String branch, Boolean enabled, String apiKey)
-      throws IOException {
+  Map<String, Object> createAgent(
+      String name,
+      String gitUrl,
+      String branch,
+      Boolean enabled,
+      String apiKey,
+      Boolean connectWorkspace
+  ) throws IOException {
     String safe = requireValidName(name);
     if (gitUrl == null || gitUrl.isBlank()) {
       throw new IllegalArgumentException("gitUrl is required");
@@ -111,23 +117,31 @@ final class FleetService {
 
     boolean en = enabled == null || enabled;
     String key = blankToNull(apiKey);
-    WorkerConfig config = new WorkerConfig(target.toString(), en, key);
+    boolean connect = connectWorkspace != null && connectWorkspace;
+    WorkerConfig config = new WorkerConfig(target.toString(), en, key, connect);
     writeConfigAtomic(file, config);
 
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("name", safe);
     out.put("workDirectory", config.workDirectory());
     out.put("enabled", config.enabled());
+    out.put("connectWorkspace", config.connectWorkspace());
     out.put("note", "Reconcile pending — helper picks up within ~1s");
     return out;
   }
 
   /**
-   * {@code fleet.edit}: patch {@code enabled}, {@code work_directory}, and/or {@code api_key}.
-   * Empty/blank {@code apiKey} leaves the stored key unchanged. Name is immutable.
+   * {@code fleet.edit}: patch {@code enabled}, {@code work_directory}, {@code api_key},
+   * and/or {@code connect_workspace}. Empty/blank {@code apiKey} leaves the stored key unchanged.
+   * Name is immutable.
    */
-  Map<String, Object> editAgent(String name, Boolean enabled, String workDirectory, String apiKey)
-      throws IOException {
+  Map<String, Object> editAgent(
+      String name,
+      Boolean enabled,
+      String workDirectory,
+      String apiKey,
+      Boolean connectWorkspace
+  ) throws IOException {
     String safe = requireValidName(name);
     Path file = configFile(safe);
     if (!Files.isRegularFile(file)) {
@@ -141,7 +155,9 @@ final class FleetService {
     }
     // Blank apiKey means leave unchanged (never clear via empty patch).
     String nextKey = (apiKey != null && !apiKey.isBlank()) ? apiKey.trim() : existing.apiKey();
-    WorkerConfig updated = new WorkerConfig(nextWork, nextEnabled, nextKey);
+    boolean nextConnect =
+        connectWorkspace != null ? connectWorkspace : existing.connectWorkspace();
+    WorkerConfig updated = new WorkerConfig(nextWork, nextEnabled, nextKey, nextConnect);
     writeConfigAtomic(file, updated);
     WorkerRuntime runtime = state.load(safe).orElse(null);
     return toEditRow(safe, updated, runtime);
@@ -168,7 +184,8 @@ final class FleetService {
     }
 
     // Stop via config: disable first, then remove so reconcile does not restart.
-    WorkerConfig disabled = new WorkerConfig(existing.workDirectory(), false, existing.apiKey());
+    WorkerConfig disabled =
+        new WorkerConfig(existing.workDirectory(), false, existing.apiKey(), existing.connectWorkspace());
     writeConfigAtomic(file, disabled);
     Files.deleteIfExists(file);
 
@@ -398,6 +415,7 @@ final class FleetService {
     row.put("enabled", config.enabled());
     row.put("running", isRunning(runtime));
     row.put("hasApiKey", hasApiKey(config));
+    row.put("connectWorkspace", config.connectWorkspace());
     row.put("canDeleteCheckout", isUnderCheckout(config.workDirectory()));
     return row;
   }
@@ -408,6 +426,7 @@ final class FleetService {
     row.put("workDirectory", config.workDirectory());
     row.put("enabled", config.enabled());
     row.put("hasApiKey", hasApiKey(config));
+    row.put("connectWorkspace", config.connectWorkspace());
     if (runtime != null) {
       row.put("running", isRunning(runtime));
     }

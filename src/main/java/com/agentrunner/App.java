@@ -185,8 +185,11 @@ public final class App {
           {
             "work_directory": "/home/you/my-project",
             "enabled": true,
-            "api_key": "optional-cursor-api-key"
+            "api_key": "optional-cursor-api-key",
+            "connect_workspace": false
           }
+
+        connect_workspace: when true, passes --connect-workspace to `agent worker`.
 
         Auth: api_key in JSON, else CURSOR_AGENT_HELPER_API_KEY, else CURSOR_API_KEY.
         The resolved key is passed to the worker as CURSOR_API_KEY (never written to state).

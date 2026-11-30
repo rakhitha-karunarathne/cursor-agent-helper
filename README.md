@@ -147,9 +147,12 @@ Prefer the admin console (**Agents → Add**), or drop a JSON file by hand:
 ```json
 {
   "work_directory": "/home/you/my-repo",
-  "enabled": true
+  "enabled": true,
+  "connect_workspace": false
 }
 ```
+
+Set `connect_workspace` to `true` to pass `--connect-workspace` to the Cursor agent worker (also editable in the console).
 
 3. The filename without `.json` is the worker name.
 

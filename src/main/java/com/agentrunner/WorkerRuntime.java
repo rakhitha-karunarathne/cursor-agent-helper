@@ -14,7 +14,8 @@ public record WorkerRuntime(
     String status,
     @JsonProperty("config_file") String configFile,
     @JsonProperty("command_line") String commandLine,
-    @JsonProperty("api_key_source") String apiKeySource
+    @JsonProperty("api_key_source") String apiKeySource,
+    @JsonProperty("connect_workspace") boolean connectWorkspace
 ) {
   public static WorkerRuntime running(
       String name,
@@ -22,7 +23,8 @@ public record WorkerRuntime(
       long pid,
       String configFile,
       String commandLine,
-      String apiKeySource
+      String apiKeySource,
+      boolean connectWorkspace
   ) {
     return new WorkerRuntime(
         name,
@@ -33,7 +35,8 @@ public record WorkerRuntime(
         "running",
         configFile,
         commandLine,
-        apiKeySource
+        apiKeySource,
+        connectWorkspace
     );
   }
 }
