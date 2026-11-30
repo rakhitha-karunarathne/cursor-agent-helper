@@ -3,6 +3,7 @@ package com.agentrunner.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,7 @@ final class AdminApi {
     }
     String method = exchange.getRequestMethod();
     if ("OPTIONS".equalsIgnoreCase(method)) {
-      exchange.getResponseHeaders().add("Allow", "GET, POST, HEAD, OPTIONS");
+      exchange.getResponseHeaders().add("Allow", "GET, POST, DELETE, HEAD, OPTIONS");
       HttpIo.writeText(exchange, 204, "text/plain; charset=utf-8", "");
       return true;
     }
@@ -80,10 +81,37 @@ final class AdminApi {
       return true;
     }
 
-    // Fleet and other APIs require full purpose + live store gates (not JWT claims alone).
+    // Fleet and account device APIs require full purpose + live store gates (not JWT claims alone).
     if (!c.isFull() || auth.mustChangePassword() || auth.mustEnrollTotp()) {
       forbidden(exchange, "Complete password and authenticator setup before continuing.");
       return true;
+    }
+
+    if ("/api/auth/totp/devices".equals(path)
+        && ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))) {
+      listDevices(exchange);
+      return true;
+    }
+
+    if (path.startsWith("/api/auth/totp/devices/") && path.length() > "/api/auth/totp/devices/".length()) {
+      String rest = path.substring("/api/auth/totp/devices/".length());
+      // DELETE /api/auth/totp/devices/{id} or POST /api/auth/totp/devices/{id}/remove
+      String deviceId = null;
+      if ("DELETE".equalsIgnoreCase(method) && !rest.contains("/")) {
+        deviceId = rest;
+      } else if ("POST".equalsIgnoreCase(method) && rest.endsWith("/remove")) {
+        deviceId = rest.substring(0, rest.length() - "/remove".length());
+        if (deviceId.endsWith("/")) {
+          deviceId = deviceId.substring(0, deviceId.length() - 1);
+        }
+        if (deviceId.isEmpty() || deviceId.contains("/")) {
+          deviceId = null;
+        }
+      }
+      if (deviceId != null) {
+        removeDevice(exchange, deviceId);
+        return true;
+      }
     }
 
     if ("/api/agents".equals(path) && ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))) {
@@ -169,6 +197,25 @@ final class AdminApi {
       HttpIo.writeJson(exchange, 400, Map.of("error", "Passwords don’t match."));
       return;
     }
+
+    // Anytime (Account) change requires current password; forced first-login gate does not.
+    if (!auth.mustChangePassword()) {
+      String current = text(node, "currentPassword");
+      if (current == null) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "currentPassword required"));
+        return;
+      }
+      char[] currentChars = current.toCharArray();
+      try {
+        if (!auth.verifyPassword(auth.username(), currentChars)) {
+          HttpIo.writeJson(exchange, 401, Map.of("error", "Current password is incorrect."));
+          return;
+        }
+      } finally {
+        java.util.Arrays.fill(currentChars, '\0');
+      }
+    }
+
     char[] chars = next.toCharArray();
     try {
       auth.changePassword(chars);
@@ -184,6 +231,30 @@ final class AdminApi {
   private void enrollStart(HttpExchange exchange) throws IOException {
     JsonNode node = readJson(exchange);
     String label = node == null ? null : text(node, "label");
+
+    // Adding another device (count ≥ 1) requires current password + any enrolled TOTP before QR.
+    if (auth.totpDeviceCount() >= 1) {
+      String password = node == null ? null : text(node, "password");
+      String code = node == null ? null : text(node, "code");
+      if (password == null || code == null) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "password and code required to add another device"));
+        return;
+      }
+      char[] chars = password.toCharArray();
+      try {
+        if (!auth.verifyPassword(auth.username(), chars)) {
+          HttpIo.writeJson(exchange, 401, Map.of("error", "Current password is incorrect."));
+          return;
+        }
+      } finally {
+        java.util.Arrays.fill(chars, '\0');
+      }
+      if (!auth.verifyAnyTotp(code)) {
+        HttpIo.writeJson(exchange, 401, Map.of("error", "That code didn’t work. Try again."));
+        return;
+      }
+    }
+
     try {
       AdminAuthStore.PendingEnroll pending = auth.beginEnroll(label);
       Map<String, Object> body = new LinkedHashMap<>();
@@ -212,7 +283,7 @@ final class AdminApi {
       body.put("id", device.id);
       body.put("label", device.label);
       body.put("createdAt", device.createdAt);
-      // Re-issue token with gates cleared (or remaining).
+      // Re-issue token with gates cleared (or remaining). Never return secret.
       String token = auth.jwt().issueFull(
           auth.username(),
           auth.mustChangePassword(),
@@ -229,6 +300,58 @@ final class AdminApi {
       HttpIo.writeJson(exchange, 401, Map.of("error", e.getMessage()));
     } catch (IllegalStateException e) {
       HttpIo.writeJson(exchange, 400, Map.of("error", e.getMessage()));
+    }
+  }
+
+  private void listDevices(HttpExchange exchange) throws IOException {
+    List<Map<String, Object>> devices = new ArrayList<>();
+    for (AdminAuthStore.TotpDeviceView view : auth.listDevices()) {
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("id", view.id());
+      row.put("label", view.label());
+      row.put("createdAt", view.createdAt());
+      devices.add(row);
+    }
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("devices", devices);
+    body.put("maxDevices", AdminAuthStore.MAX_TOTP_DEVICES);
+    HttpIo.writeJson(exchange, 200, body);
+  }
+
+  private void removeDevice(HttpExchange exchange, String deviceId) throws IOException {
+    JsonNode node = readJson(exchange);
+    if (node == null) {
+      return;
+    }
+    String password = text(node, "password");
+    String code = text(node, "code");
+    if (password == null || code == null) {
+      HttpIo.writeJson(exchange, 400, Map.of("error", "password and code required"));
+      return;
+    }
+    char[] chars = password.toCharArray();
+    try {
+      if (!auth.verifyPassword(auth.username(), chars)) {
+        HttpIo.writeJson(exchange, 401, Map.of("error", "Current password is incorrect."));
+        return;
+      }
+    } finally {
+      java.util.Arrays.fill(chars, '\0');
+    }
+    if (!auth.verifyAnyTotp(code)) {
+      HttpIo.writeJson(exchange, 401, Map.of("error", "That code didn’t work. Try again."));
+      return;
+    }
+    try {
+      auth.removeDevice(deviceId);
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("removed", true);
+      body.put("id", deviceId);
+      HttpIo.writeJson(exchange, 200, body);
+    } catch (IllegalStateException e) {
+      HttpIo.writeJson(exchange, 400, Map.of("error", e.getMessage()));
+    } catch (IllegalArgumentException e) {
+      HttpIo.writeJson(exchange, 404, Map.of("error", e.getMessage()));
     }
   }
 
