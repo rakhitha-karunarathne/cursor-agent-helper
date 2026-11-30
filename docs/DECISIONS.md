@@ -41,7 +41,7 @@
 
 **Status:** Accepted  
 **Context:** Shared default data dir caused `WorkerDaemonAlreadyRunningError` under Local System.  
-**Decision:** `state/data/<sanitized-name>` via `--data-dir` and `CURSOR_DATA_DIR`; clear stale `worker.lock`.  
+**Decision:** Per-worker `--data-dir` / `CURSOR_DATA_DIR` (originally `state/data/<name>`; now `state/<name>/data` per ADR-017); clear stale `worker.lock`.  
 **Consequences:** Disk use per worker; paths must stay writable by the service account.
 
 ## ADR-007 — Runtime publish layout
@@ -104,8 +104,8 @@
 
 **Status:** Accepted  
 **Context:** Remote/admin UX for the fleet should not depend on a My Machines meta-agent or an in-console Ask agent that can see the host. Operators need deterministic list/create/edit/delete.  
-**Decision:** Canonical ops live in [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md) (`fleet.list|create|edit|delete`); UX in [FLEET-UI.md](./FLEET-UI.md). The **only** admin front is the authenticated HTTP API + web UI. Every configured agent is a **worker**. **Out of scope:** Ask/`/api/prompt`, fleet-manager meta-agent. Mutation remains file/git only (JSON under `runtime/config` and `runtime/state`, plus checkouts) — **no database**; the helper reconciles configs.  
-**Consequences:** Console build implements `/api/agents*` + Agents UI only. Remove or ignore leftover `fleet-manager` config/skill. Aligns with ADR-003 (file state, not SQLite). Supersedes ADR-009.
+**Decision:** Canonical ops live in [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md) (`fleet.list|create|edit|delete|logs`); UX in [FLEET-UI.md](./FLEET-UI.md). The **only** admin front is the authenticated HTTP API + web UI (password → JWT; TOTP optional until enrolled). Every configured agent is a **worker**. **Out of scope:** Ask/`/api/prompt`, fleet-manager meta-agent. Mutation remains file/git only (JSON under `runtime/config/workers`, `runtime/admin`, `runtime/state`, plus checkouts) — **no database**; the helper reconciles configs.  
+**Consequences:** Console serves `/api/agents*` + Agents/Account UI from the helper. Remove or ignore leftover `fleet-manager` config/skill. Aligns with ADR-003 (file state, not SQLite). Supersedes ADR-009.
 
 ## ADR-016 — Worker OS principal ≠ helper
 
@@ -125,8 +125,8 @@
 
 **Status:** Accepted  
 **Context:** Compose previously always bind-mounted `runtime/config`, `state`, and `checkout` to the host. That helps local debugging but is not required: checkouts are disposable working copies of remotes; config/state are JSON the admin UI can recreate.  
-**Decision:** Default `docker/docker-compose.yml` keeps those dirs **inside the container**. Opt in to host mounts with `docker/docker-compose.persist.yml`.  
-**Consequences:** `down`/recreate without persist loses local working copies and worker state; remotes and the helper image remain. Persist overlay restores the old bind-mount behavior.
+**Decision:** Default `docker/docker-compose.yml` keeps those dirs **inside the container** (including `admin/` for console auth). Opt in to host mounts with `docker/docker-compose.persist.yml` (`config`, `admin`, `state`, `checkout`).  
+**Consequences:** `down`/recreate without persist loses local working copies, worker state, and console auth (re-bootstrap); remotes and the helper image remain. Persist overlay keeps host-backed dirs including `admin-auth.json`.
 
 ## ADR-019 — Optional Docker engine access (socket XOR SSH)
 

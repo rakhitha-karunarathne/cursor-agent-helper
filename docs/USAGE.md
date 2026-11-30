@@ -110,8 +110,8 @@ docker compose -f docker/docker-compose.yml up --build -d
 
 - Image: Eclipse Temurin 21 + `git` + `gh` + Maven + Docker CLI client (no daemon)  
 - Default `AGENT_COMMAND=mock-agent` (see `docker/mock-agent.sh`)  
-- **Ephemeral runtime (default):** `config` / `state` / `checkout` stay inside the container. `docker compose … down -v` or removing the container discards them (working copies only — remotes still have the code).  
-- **Host-backed (optional):** add `docker/docker-compose.persist.yml` to bind-mount `../runtime/{config,state,checkout}` when you want to inspect or keep dirs across recreate.
+- **Ephemeral runtime (default):** `config` / `admin` / `state` / `checkout` stay inside the container. `docker compose … down -v` or removing the container discards them (working copies and console auth — remotes still have the code).  
+- **Host-backed (optional):** add `docker/docker-compose.persist.yml` to bind-mount `../runtime/{config,admin,state,checkout}` when you want to inspect or keep dirs across recreate.
 
 ```bash
 docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d

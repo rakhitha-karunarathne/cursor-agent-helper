@@ -1,50 +1,51 @@
 ---
 title: Fleet Admin Console — Epics & Stories
-status: draft
+status: done
 updated: 2026-11-30
 sources:
   - docs/FLEET-WORKFLOWS.md
   - docs/FLEET-UI.md
   - docs/DECISIONS.md
   - _bmad-output/ux-quick-fleet-admin/EXPERIENCE.md
+  - _bmad-output/implementation-artifacts/sprint-status.yaml
 ---
 
 # Fleet Admin Console — Epics & Stories
 
-Remaining product work after contracts, ADRs 015–019, WorkerLayout isolation, and UX spine/mockups. **No database.** Supervisor lifecycle in `src/main/java` stays settled unless a story explicitly touches spawn/isolation.
+Epic 1 MVP and story **2.2** (worker OS principal) are **done**. Story **2.1** (Cloudflare Tunnel) is **deferred** — operators may tunnel localhost themselves. Tracker: [`sprint-status.yaml`](../implementation-artifacts/sprint-status.yaml). **No database.** Supervisor lifecycle in `src/main/java` stays settled unless a story explicitly touches spawn/isolation.
 
-## Epic 1 — Fleet Admin Console (MVP)
+## Epic 1 — Fleet Admin Console (MVP) — done
 
-**Goal:** Authenticated ops console (password + multi-device TOTP → JWT) with Agents CRUD + logs, served as static HTML/CSS/JS from the Java helper over JSON under `runtime/`.
+**Goal:** Authenticated ops console (password → JWT; multi-device TOTP optional until enrolled) with Agents CRUD + logs, served as static HTML/CSS/JS from the Java helper over JSON under `runtime/`.
 
 **Value:** Operators manage workers without Ask, fleet-manager, or host shell.
 
 **Out of scope:** Ask/`/api/prompt`, fleet-manager meta-agent, TOTP backup codes, multi-user RBAC, agent rename, marketing UI.
 
-| ID | Story | Depends |
-|----|-------|---------|
-| 1.1 | Admin HTTP listener + static console shell | — |
-| 1.2 | Admin credential store + password login + JWT | 1.1 |
-| 1.3 | Multi-device TOTP + first-login gates | 1.2 |
-| 1.4 | Account password change + TOTP device management | 1.3 |
-| 1.5 | Agents list + enable toggle (`fleet.list` / partial `edit`) | 1.2 |
-| 1.6 | Add agent (`fleet.create`) | 1.5 |
-| 1.7 | Edit + delete agent (`fleet.edit` / `delete`) | 1.5 |
-| 1.8 | Agent logs viewer (`fleet.logs`) | 1.5 |
-| 1.9 | Console Docker smoke + USAGE | 1.3–1.8 |
+| ID | Story | Status |
+|----|-------|--------|
+| 1.1 | Admin HTTP listener + static console shell | done |
+| 1.2 | Admin credential store + password login + JWT | done |
+| 1.3 | Multi-device TOTP + first-login password gate (TOTP enroll optional) | done |
+| 1.4 | Account password change + TOTP device management | done |
+| 1.5 | Agents list + enable toggle (`fleet.list` / partial `edit`) | done |
+| 1.6 | Add agent (`fleet.create`) | done |
+| 1.7 | Edit + delete agent (`fleet.edit` / `delete`) | done |
+| 1.8 | Agent logs viewer (`fleet.logs`) | done |
+| 1.9 | Console Docker smoke + USAGE | done |
 
 **Done when:** Operator can sign in (gates cleared), manage Account/TOTP devices, CRUD workers, read logs; verified with `scripts/test-linux.sh` + Compose console smoke.
 
 ## Epic 2 — Remote Access & Isolation
 
-**Goal:** Production-shaped remote access and worker OS principal separation (deferred from MVP console).
+**Goal:** Production-shaped remote access and worker OS principal separation.
 
-| ID | Story | Depends |
-|----|-------|---------|
-| 2.1 | Cloudflare Tunnel remote access | Epic 1 MVP usable locally |
-| 2.2 | Worker OS principal ≠ helper (ADR-016) | Epic 1; prefer after 1.9 |
+| ID | Story | Status |
+|----|-------|--------|
+| 2.1 | Cloudflare Tunnel remote access | deferred |
+| 2.2 | Worker OS principal ≠ helper (ADR-016) | done |
 
-**Done when:** Documented tunnel path works against the same UI; Linux/Docker can spawn workers as a non-helper OS user with ACL notes in USAGE.
+**Done when:** Linux/Docker can spawn workers as a non-helper OS user with ACL notes in USAGE (met). Tunnel productization remains deferred.
 
 ## Story summaries
 
@@ -58,7 +59,7 @@ As an operator, I want username/password login that issues a JWT, so that fleet 
 
 ### 1.3 Multi-device TOTP + first-login gates
 
-As an operator, I want forced password change and at least one TOTP device before Agents, so that default credentials are not left open.
+As an operator, I want forced password change before Agents, and optional TOTP enrollment (required at login only when enrolled), so that default credentials are not left open without mandating an authenticator on day one.
 
 ### 1.4 Account password change + TOTP device management
 
@@ -92,9 +93,9 @@ As an operator, I want to expose the console via Cloudflare Tunnel, so that I ca
 
 As an operator, I want workers to run as a dedicated OS user distinct from the helper, so that a compromised worker cannot freely read helper secrets and sibling homes.
 
-## Implementation order
+## Implementation order (historical)
 
-`1.1 → 1.2 → 1.3 → 1.4` (auth spine) in parallel with `1.5 → 1.6|1.7|1.8` after JWT exists → `1.9` → `2.1` → `2.2`.
+`1.1 → 1.2 → 1.3 → 1.4` (auth spine) in parallel with `1.5 → 1.6|1.7|1.8` after JWT exists → `1.9` → `2.2`. `2.1` deferred.
 
 ## References
 

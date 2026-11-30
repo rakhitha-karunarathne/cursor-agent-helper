@@ -18,7 +18,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 - **Multiple TOTP devices:** each device has its own secret; login accepts a code from **any** enrolled device. Account can **add** / **remove** devices (including the last — then login is password-only again).
 - **Later password change** on Account (current + new + confirm), separate from the first-login gate.
 - JWT in memory or `sessionStorage`; on `401` clear token and return to login.
-- Remote access via Cloudflare Tunnel; same UI, no special remote chrome.
+- Remote access is operator-owned (e.g. tunnel to localhost); same UI, no special remote chrome. Productized Cloudflare Tunnel docs remain deferred.
 
 ## Information architecture
 

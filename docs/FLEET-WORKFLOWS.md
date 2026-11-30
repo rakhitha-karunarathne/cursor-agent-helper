@@ -28,7 +28,7 @@ All ops use these workflow IDs and the same file/git mutation path. None invent 
 
 ## Naming
 
-- Worker name = config filename stem (`config/<name>.json`).
+- Worker name = config filename stem (`config/workers/<name>.json`).
 - Sanitize: `[A-Za-z0-9._-]+` only.
 - Checkout folder should match `<name>` unless an edit moves `work_directory`.
 - Prefer absolute paths in JSON `work_directory`.
@@ -85,14 +85,14 @@ Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). 
 | `enabled` | no | default `true` |
 | `apiKey` | no | written only if supplied |
 
-**Preconditions:** `config/<name>.json` must **not** exist. Reject duplicate name.
+**Preconditions:** `config/workers/<name>.json` must **not** exist. Reject duplicate name.
 
 **Steps:**
 
 1. Validate and sanitize `name`.
 2. Target dir: `checkout/<name>/` (absolute).
 3. If that directory is already a git repo: `git fetch` and checkout the requested branch (or default). Else: `git clone <gitUrl> checkout/<name>` (add `-b <branch>` when set).
-4. Write `config/<name>.json` with absolute `work_directory`, `enabled`, optional `api_key`.
+4. Write `config/workers/<name>.json` with absolute `work_directory`, `enabled`, optional `api_key`.
 5. Helper picks up the file within ~1s.
 
 **Outputs:** `{ name, workDirectory, enabled }` plus short note that reconcile is pending.
@@ -113,7 +113,7 @@ Response: `201` + output object.
 
 **Inputs:** `name` + patch of only: `enabled`, `workDirectory` / `work_directory`, `apiKey` / `api_key`. Empty `apiKey` means leave unchanged.
 
-**Preconditions:** `config/<name>.json` exists. Refuse unknown fields and any rename.
+**Preconditions:** `config/workers/<name>.json` exists. Refuse unknown fields and any rename.
 
 **Steps:**
 
@@ -149,7 +149,7 @@ Response: `200` + output object.
 
 **Steps:**
 
-1. If `config/<name>.json` exists: set `enabled: false`, then delete the file.
+1. If `config/workers/<name>.json` exists: set `enabled: false`, then delete the file.
 2. If `deleteCheckout`: verify canonical path prefix under `checkout/`; delete only that tree. Otherwise refuse and explain.
 3. Helper stops the worker after config removal.
 
@@ -166,7 +166,7 @@ Response: `200` + output object.
 
 ## HTTP summary
 
-Requires authenticated admin (password + TOTP → short-lived JWT). Auth details live with the console implementation, not here.
+Requires authenticated admin (password → short-lived JWT; TOTP only when ≥1 device is enrolled). Auth details: [FLEET-UI.md](./FLEET-UI.md).
 
 | Workflow | Method / path |
 |----------|----------------|

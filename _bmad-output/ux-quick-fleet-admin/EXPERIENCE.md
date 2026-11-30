@@ -1,6 +1,6 @@
 ---
 name: Agent Helper Fleet Admin
-status: draft
+status: shipped
 template: ux-quick
 sources:
   - docs/FLEET-UI.md
@@ -11,37 +11,37 @@ updated: 2026-11-30
 
 # Agent Helper — Fleet Admin Experience
 
-Compact UX spine for the authenticated ops console: **login**, **password change (first + later)**, **multi-device TOTP**, and **fleet (Agents)** pages. Visual tokens live lightly below; this file wins on flow/copy/states. Product ops API: `docs/FLEET-WORKFLOWS.md`.
+Compact UX spine for the authenticated ops console: **login**, **password change (first + later)**, **optional multi-device TOTP**, and **fleet (Agents)** pages. Visual tokens live lightly below; **`docs/FLEET-UI.md` wins** on shipped behavior. Product ops API: `docs/FLEET-WORKFLOWS.md`.
 
 ## Foundation
 
-- **Form factor:** Desktop-first responsive web (Cloudflare Tunnel OK). Phone usable for TOTP/login; Agents table is best on `md+`.
+- **Form factor:** Desktop-first responsive web (operator may tunnel localhost). Phone usable for TOTP/login; Agents table is best on `md+`.
 - **Stack intent:** Static HTML/CSS/JS from the Java helper — dense ops console, not a marketing site.
-- **Auth:** Username + password → TOTP → short-lived JWT. No “remember me.” Default admin; gates for first password change and first TOTP device.
-- **TOTP model:** **Multiple devices** — each enrolled authenticator is a named factor with its **own** secret. At login, **any** enrolled device’s current code is valid. Operator can add/remove devices later from Account (not a single shared QR forever).
-- **Persistence:** No DB in the UX; auth + fleet data via JSON (or equivalent files) under `runtime/` — still no database product.
+- **Auth:** Username + password → short-lived JWT; TOTP step only when ≥1 device enrolled. No “remember me.” Default admin; **forced password change** on first login. TOTP enroll is **optional** from Account.
+- **TOTP model:** **Multiple devices** — each enrolled authenticator is a named factor with its **own** secret. At login, **any** enrolled device’s current code is valid. Operator can add/remove devices later from Account (including the last — then login is password-only again).
+- **Persistence:** No DB in the UX; auth + fleet data via JSON under `runtime/` (`admin/admin-auth.json`, `config/workers/*.json`, `state/**`).
 
 ## Information Architecture
 
 | Surface | Route | Auth | Purpose |
 |---------|-------|------|---------|
 | Login — credentials | `/login` | public | Username + password |
-| Login — TOTP | `/login/totp` | mid-auth | 6-digit code (any enrolled device) |
+| Login — TOTP | `/login/totp` | mid-auth | 6-digit code (any enrolled device; only if enrolled) |
 | Password change (gate) | `/password/change` | JWT + `mustChangePassword` | Forced new password; **no** shell nav |
-| TOTP enroll (gate) | `/totp/enroll` | JWT + `mustEnrollTotp` | First device QR + verify; **no** shell nav |
-| Agents (fleet) | `/` | JWT, gates cleared | Worker list / CRUD / logs |
+| TOTP enroll | `/totp/enroll` | JWT (Account) | Optional device QR + verify |
+| Agents (fleet) | `/` | JWT, password gate cleared | Worker list / CRUD / logs |
 | Add agent | `/agents/add` (or modal) | JWT | `fleet.create` form — name, git, branch, enabled, api key |
 | Account | `/account` | JWT | Later password change; TOTP **device list** / add / remove |
 | Add TOTP device | `/account/totp/add` (or modal) | JWT | Label + QR + confirm (same enroll UI) |
 
-**Shell** (only when gates cleared): title **Agent Helper** · nav **Agents** · **Account** · **Logout**.
+**Shell** (only when password gate cleared): title **Agent Helper** · nav **Agents** · **Account** · **Logout**.
 
 ```
-/login → /login/totp? → gate password? → gate first TOTP device? → /
-                                                      └─ /account (password + devices)
+/login → /login/totp? → gate password? → / (Agents)
+                                         └─ /account (password + optional TOTP devices)
 ```
 
-→ Wire mockup: `mockups/console.html`. Spine wins on conflict.
+→ Wire mockup: `mockups/console.html`. Prefer `docs/FLEET-UI.md` if this spine conflicts.
 
 ## Voice and Tone
 
@@ -60,22 +60,21 @@ Compact UX spine for the authenticated ops console: **login**, **password change
 1. Open `/login` — username + password → **Continue**.
 2. If TOTP enrolled → `/login/totp` — 6 digits → **Verify**.
 3. Receive JWT; if `mustChangePassword` → `/password/change` (blocked until done).
-4. If `mustEnrollTotp` → `/totp/enroll` (blocked until verified).
-5. Land on **Agents** `/`.
+4. Land on **Agents** `/`. TOTP enroll is never a login gate.
 
 **Failure:** wrong password / wrong TOTP — stay on step, inline error, clear password or code field. Lockout messaging if API returns rate-limit (show wait hint, disable submit briefly).
 
 ### B. Forced password change
 
 1. Gate page: **New password**, **Confirm**, **Update password**.
-2. Success → next gate or Agents. No skip. No shell nav / Logout only if product allows abort to login (prefer **Sign out** link).
+2. Success → Agents. No skip. No shell nav / Logout only if product allows abort to login (prefer **Sign out** link).
 
-### C. First TOTP device (gate)
+### C. First TOTP device (optional, Account)
 
-1. Gate when device count is 0 (`mustEnrollTotp`). Optional **Device name** (default “Primary”).
+1. From Account when device count is 0: **Add authenticator** (optional **Device name**, default “Primary”).
 2. Show QR (from API) + **manual secret** (monospace, copy).
 3. User adds app → enters 6-digit confirm → **Enable authenticator**.
-4. Success → device count ≥ 1 → Agents. **No skip** on the gate.
+4. Success → device appears; later logins require a code. Skip forever is fine.
 
 ### D. Account — change password later
 
@@ -95,10 +94,10 @@ Anytime after gates (shell available):
 | **Add device** | Form: **Device name** → API issues new secret/QR → confirm 6-digit → device appears in list. Cancel returns to Account. Require **current password** (and optionally any existing TOTP if count ≥ 1) before showing QR. |
 | **Rename** | Inline edit label (optional MVP+; if cut, name is set only at add). |
 | **Remove** | Confirm modal: password + code from **any remaining** device (or the device being removed). On success, row gone. |
-| **Remove last device** | **Blocked** with: “Add another device before removing this one.” — OR offer **Replace**: remove last only as part of add+verify of a new device in one wizard. **Default:** block last remove; keep ≥ 1 device after first enroll. |
+| **Remove last device** | Allowed after password + TOTP confirm — login becomes password-only again. |
 | **Login** | Copy: “Enter a code from any enrolled authenticator.” Server accepts any device. |
 
-Empty device list only before first enroll (gate) or if product later allows MFA off (out of scope).
+Empty device list is normal until the operator enrolls from Account.
 
 ### F. Fleet — Agents
 
