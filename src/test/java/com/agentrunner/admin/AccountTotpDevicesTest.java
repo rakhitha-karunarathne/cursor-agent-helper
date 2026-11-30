@@ -71,7 +71,7 @@ class AccountTotpDevicesTest {
   }
 
   @Test
-  void listAddRemoveDevicesAndBlockLast() throws Exception {
+  void listAddRemoveDevicesAndAllowRemovingLast() throws Exception {
     AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword("password123".toCharArray());
     AdminAuthStore.PendingEnroll primary = store.beginEnroll("Primary");
@@ -88,13 +88,6 @@ class AccountTotpDevicesTest {
       assertFalse(listed.toString().contains("secret"));
       assertFalse(listed.path("devices").get(0).has("secret"));
       String primaryId = listed.path("devices").get(0).path("id").asText();
-
-      // Cannot remove the last device.
-      String lastCode = Totp.generateCode(primarySecret, Instant.now().getEpochSecond() / 30);
-      HttpResponse<String> blocked = delete(server, "/api/auth/totp/devices/" + primaryId,
-          "{\"password\":\"password123\",\"code\":\"" + lastCode + "\"}", token);
-      assertEquals(400, blocked.statusCode());
-      assertTrue(blocked.body().contains("Add another device before removing this one."));
 
       // Add second device: enroll/start requires password + existing TOTP.
       HttpResponse<String> needAuth = post(server, "/api/auth/totp/enroll/start",
@@ -121,7 +114,7 @@ class AccountTotpDevicesTest {
       JsonNode two = mapper.readTree(get(server, "/api/auth/totp/devices", token).body());
       assertEquals(2, two.path("devices").size());
 
-      // Remove primary; backup codes still work, primary codes must not unlock alone after remove.
+      // Remove primary; backup codes still work.
       String removeCode = Totp.generateCode(backupSecret, Instant.now().getEpochSecond() / 30);
       HttpResponse<String> removed = delete(server, "/api/auth/totp/devices/" + primaryId,
           "{\"password\":\"password123\",\"code\":\"" + removeCode + "\"}", token);
@@ -129,6 +122,7 @@ class AccountTotpDevicesTest {
 
       JsonNode one = mapper.readTree(get(server, "/api/auth/totp/devices", token).body());
       assertEquals(1, one.path("devices").size());
+      String backupId = one.path("devices").get(0).path("id").asText();
       assertEquals("Backup", one.path("devices").get(0).path("label").asText());
 
       // Login accepts backup code only.
@@ -138,6 +132,16 @@ class AccountTotpDevicesTest {
       String codeBackup = Totp.generateCode(backupSecret, Instant.now().getEpochSecond() / 30);
       assertEquals(200, post(server, "/api/auth/totp/verify",
           "{\"midToken\":\"" + midToken + "\",\"code\":\"" + codeBackup + "\"}", null).statusCode());
+
+      // Last device can be removed; login then skips TOTP.
+      String lastCode = Totp.generateCode(backupSecret, Instant.now().getEpochSecond() / 30);
+      assertEquals(200, delete(server, "/api/auth/totp/devices/" + backupId,
+          "{\"password\":\"password123\",\"code\":\"" + lastCode + "\"}", token).statusCode());
+      JsonNode passwordOnly = mapper.readTree(post(server, "/api/auth/login",
+          "{\"username\":\"admin\",\"password\":\"password123\"}", null).body());
+      assertFalse(passwordOnly.path("requiresTotp").asBoolean());
+      assertTrue(passwordOnly.path("token").asText().length() > 20);
+      assertEquals(200, get(server, "/api/agents", passwordOnly.path("token").asText()).statusCode());
     }
   }
 

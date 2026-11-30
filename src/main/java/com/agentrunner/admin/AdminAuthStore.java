@@ -83,10 +83,9 @@ final class AdminAuthStore {
     }
   }
 
+  /** TOTP enrollment is optional; never a login gate. */
   boolean mustEnrollTotp() {
-    synchronized (lock) {
-      return doc.totpDevices == null || doc.totpDevices.isEmpty();
-    }
+    return false;
   }
 
   int totpDeviceCount() {
@@ -197,9 +196,6 @@ final class AdminAuthStore {
     synchronized (lock) {
       if (doc.totpDevices == null || doc.totpDevices.isEmpty()) {
         throw new IllegalArgumentException("Device not found.");
-      }
-      if (doc.totpDevices.size() <= 1) {
-        throw new IllegalStateException("Add another device before removing this one.");
       }
       boolean removed = doc.totpDevices.removeIf(d -> id.equals(d.id));
       if (!removed) {

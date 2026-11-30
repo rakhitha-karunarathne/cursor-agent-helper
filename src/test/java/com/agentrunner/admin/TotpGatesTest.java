@@ -25,14 +25,14 @@ class TotpGatesTest {
   @TempDir Path adminDir;
 
   @Test
-  void passwordGateBlocksAgentsUntilChangedThenEnrollUnlocks() throws Exception {
+  void passwordGateBlocksAgentsUntilChangedTotpEnrollOptional() throws Exception {
     try (AdminHttpServer server = AdminHttpServer.start(
         "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       JsonNode login = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"admin\"}", null).body());
       String token = login.path("token").asText();
       assertTrue(login.path("mustChangePassword").asBoolean());
-      assertTrue(login.path("mustEnrollTotp").asBoolean());
+      assertFalse(login.path("mustEnrollTotp").asBoolean());
 
       assertEquals(403, get(server, "/api/agents", token).statusCode());
 
@@ -40,23 +40,7 @@ class TotpGatesTest {
           "{\"newPassword\":\"password123\",\"confirmPassword\":\"password123\"}", token).body());
       token = afterPw.path("token").asText();
       assertFalse(afterPw.path("mustChangePassword").asBoolean());
-      assertTrue(afterPw.path("mustEnrollTotp").asBoolean());
-      assertEquals(403, get(server, "/api/agents", token).statusCode());
-
-      JsonNode start = mapper.readTree(post(server, "/api/auth/totp/enroll/start",
-          "{\"label\":\"Primary\"}", token).body());
-      String secret = start.path("secret").asText();
-      String code = Totp.generateCode(secret, Instant.now().getEpochSecond() / 30);
-
-      HttpResponse<String> bad = post(server, "/api/auth/totp/enroll/confirm",
-          "{\"code\":\"000000\"}", token);
-      assertEquals(401, bad.statusCode());
-      assertTrue(bad.body().contains("didn’t work") || bad.body().contains("didn't work"));
-
-      JsonNode confirmed = mapper.readTree(post(server, "/api/auth/totp/enroll/confirm",
-          "{\"code\":\"" + code + "\"}", token).body());
-      token = confirmed.path("token").asText();
-      assertFalse(confirmed.path("mustEnrollTotp").asBoolean());
+      assertFalse(afterPw.path("mustEnrollTotp").asBoolean());
       assertEquals(200, get(server, "/api/agents", token).statusCode());
     }
   }
