@@ -7,31 +7,51 @@ import com.agentrunner.WorkerRuntime;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * Fleet admin operations over {@code config/*.json} + {@code state/} — file mutation only.
+ * Fleet admin operations over {@code config/*.json} + {@code state/} + checkout — file/git only.
  */
 final class FleetService {
   private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9._-]+");
   private static final ObjectMapper MAPPER = new ObjectMapper()
       .enable(SerializationFeature.INDENT_OUTPUT);
+  private static final long GIT_TIMEOUT_SECONDS = 120;
 
   private final Path configDir;
+  private final Path checkoutDir;
   private final StateStore state;
 
   FleetService(Path configDir, Path stateDir) {
+    this(configDir, stateDir, defaultCheckoutDir(configDir));
+  }
+
+  FleetService(Path configDir, Path stateDir, Path checkoutDir) {
     Objects.requireNonNull(configDir, "configDir");
     Objects.requireNonNull(stateDir, "stateDir");
+    Objects.requireNonNull(checkoutDir, "checkoutDir");
     this.configDir = configDir.toAbsolutePath().normalize();
+    this.checkoutDir = checkoutDir.toAbsolutePath().normalize();
     this.state = new StateStore(stateDir.toAbsolutePath().normalize());
+  }
+
+  static Path defaultCheckoutDir(Path configDir) {
+    Path absolute = configDir.toAbsolutePath().normalize();
+    Path parent = absolute.getParent();
+    if (parent == null) {
+      throw new IllegalArgumentException("configDir has no parent for checkout sibling: " + absolute);
+    }
+    return parent.resolve("checkout");
   }
 
   List<Map<String, Object>> listAgents() throws IOException {
@@ -50,6 +70,43 @@ final class FleetService {
     return agents;
   }
 
+  /**
+   * {@code fleet.create}: validate name, clone/fetch into {@code checkout/<name>}, write config.
+   * Config is written only after a successful git step — never leaves an enabled worker for a failed clone.
+   */
+  Map<String, Object> createAgent(String name, String gitUrl, String branch, Boolean enabled, String apiKey)
+      throws IOException {
+    String safe = requireValidName(name);
+    if (gitUrl == null || gitUrl.isBlank()) {
+      throw new IllegalArgumentException("gitUrl is required");
+    }
+    Path file = configFile(safe);
+    if (Files.isRegularFile(file)) {
+      throw new IllegalArgumentException("Agent already exists: " + safe);
+    }
+
+    Path target = checkoutDir.resolve(safe).toAbsolutePath().normalize();
+    // Reject "." / ".." and any name that does not land as a direct child of checkout.
+    if (!target.startsWith(checkoutDir) || !checkoutDir.equals(target.getParent())) {
+      throw new IllegalArgumentException("Invalid agent name");
+    }
+
+    Files.createDirectories(checkoutDir);
+    ensureCheckout(target, gitUrl.trim(), blankToNull(branch));
+
+    boolean en = enabled == null || enabled;
+    String key = blankToNull(apiKey);
+    WorkerConfig config = new WorkerConfig(target.toString(), en, key);
+    writeConfigAtomic(file, config);
+
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("name", safe);
+    out.put("workDirectory", config.workDirectory());
+    out.put("enabled", config.enabled());
+    out.put("note", "Reconcile pending — helper picks up within ~1s");
+    return out;
+  }
+
   Map<String, Object> setEnabled(String name, boolean enabled) throws IOException {
     String safe = requireValidName(name);
     Path file = configFile(safe);
@@ -58,16 +115,123 @@ final class FleetService {
     }
     WorkerConfig existing = MAPPER.readValue(file.toFile(), WorkerConfig.class);
     WorkerConfig updated = new WorkerConfig(existing.workDirectory(), enabled, existing.apiKey());
-    Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
-    MAPPER.writeValue(tmp.toFile(), updated);
-    try {
-      Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-          java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-      Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-    }
+    writeConfigAtomic(file, updated);
     WorkerRuntime runtime = state.load(safe).orElse(null);
     return toEditRow(safe, updated, runtime);
+  }
+
+  private void ensureCheckout(Path target, String gitUrl, String branch) throws IOException {
+    if (isGitRepo(target)) {
+      runGit(List.of("git", "-C", target.toString(), "fetch", "--all"), "git fetch failed");
+      if (branch != null) {
+        runGit(List.of("git", "-C", target.toString(), "checkout", branch), "git checkout failed");
+      }
+      return;
+    }
+    if (Files.exists(target)) {
+      if (!isEmptyDir(target)) {
+        throw new IOException("Checkout path exists but is not a git repo: " + target);
+      }
+    } else {
+      Files.createDirectories(target.getParent());
+    }
+    List<String> clone = new ArrayList<>();
+    clone.add("git");
+    clone.add("clone");
+    if (branch != null) {
+      clone.add("-b");
+      clone.add(branch);
+    }
+    clone.add(gitUrl);
+    clone.add(target.toString());
+    try {
+      runGit(clone, "git clone failed");
+    } catch (IOException e) {
+      // Do not write config; drop a partial non-repo tree so a retry can clone cleanly.
+      cleanupFailedClone(target);
+      throw e;
+    }
+  }
+
+  private static void cleanupFailedClone(Path target) {
+    try {
+      if (Files.exists(target) && !isGitRepo(target)) {
+        deleteRecursive(target);
+      }
+    } catch (Exception ignored) {
+      // best-effort; config was never written
+    }
+  }
+
+  private static boolean isGitRepo(Path dir) {
+    if (!Files.isDirectory(dir)) {
+      return false;
+    }
+    try {
+      runGit(List.of("git", "-C", dir.toString(), "rev-parse", "--git-dir"), "not a git repo");
+      return true;
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
+  private static boolean isEmptyDir(Path dir) throws IOException {
+    if (!Files.isDirectory(dir)) {
+      return false;
+    }
+    try (var stream = Files.list(dir)) {
+      return stream.findAny().isEmpty();
+    }
+  }
+
+  private static void runGit(List<String> command, String failurePrefix) throws IOException {
+    ProcessBuilder pb = new ProcessBuilder(command);
+    pb.redirectErrorStream(true);
+    Process process;
+    try {
+      process = pb.start();
+    } catch (IOException e) {
+      throw new IOException(failurePrefix + ": git not available on PATH (" + e.getMessage() + ")", e);
+    }
+    String output;
+    try {
+      output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+      if (!process.waitFor(GIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+        process.destroyForcibly();
+        throw new IOException(failurePrefix + ": timed out");
+      }
+    } catch (InterruptedException e) {
+      process.destroyForcibly();
+      Thread.currentThread().interrupt();
+      throw new IOException(failurePrefix + ": interrupted", e);
+    }
+    if (process.exitValue() != 0) {
+      String detail = output.isEmpty() ? "exit " + process.exitValue() : output;
+      throw new IOException(failurePrefix + ": " + detail);
+    }
+  }
+
+  private static void deleteRecursive(Path root) throws IOException {
+    if (!Files.exists(root)) {
+      return;
+    }
+    try (var walk = Files.walk(root)) {
+      List<Path> paths = walk.sorted((a, b) -> b.compareTo(a)).toList();
+      for (Path p : paths) {
+        Files.deleteIfExists(p);
+      }
+    }
+  }
+
+  private void writeConfigAtomic(Path file, WorkerConfig config) throws IOException {
+    Files.createDirectories(configDir);
+    Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
+    MAPPER.writeValue(tmp.toFile(), config);
+    try {
+      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+      Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+    }
   }
 
   private Path configFile(String name) {
@@ -79,6 +243,13 @@ final class FleetService {
       throw new IllegalArgumentException("Invalid agent name");
     }
     return name;
+  }
+
+  private static String blankToNull(String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    return value.trim();
   }
 
   private static Map<String, Object> toListRow(String name, WorkerConfig config, WorkerRuntime runtime) {

@@ -13,6 +13,7 @@
   let maxDevices = 10;
   let agentsRefreshTimer = null;
   let agentsViewVisible = false;
+  let highlightAgentName = null;
 
   function token() { return sessionStorage.getItem(TOKEN_KEY); }
   function setToken(v) { v ? sessionStorage.setItem(TOKEN_KEY, v) : sessionStorage.removeItem(TOKEN_KEY); }
@@ -72,18 +73,24 @@
   function showShell(view) {
     show("shell");
     const agents = document.getElementById("agents-view");
+    const addAgent = document.getElementById("add-agent-view");
     const account = document.getElementById("account-view");
     const navAgents = document.getElementById("nav-agents");
     const navAccount = document.getElementById("nav-account");
     const isAccount = view === "account";
-    agents.hidden = isAccount;
+    const isAdd = view === "add";
+    agents.hidden = isAccount || isAdd;
+    addAgent.hidden = !isAdd;
     account.hidden = !isAccount;
     navAgents.classList.toggle("active", !isAccount);
     navAccount.classList.toggle("active", isAccount);
-    agentsViewVisible = !isAccount;
+    agentsViewVisible = !isAccount && !isAdd;
     if (isAccount) {
       stopAgentsRefresh();
       loadDevices();
+    } else if (isAdd) {
+      stopAgentsRefresh();
+      resetAddAgentForm();
     } else {
       loadAgents();
       startAgentsRefresh();
@@ -110,8 +117,59 @@
     return "…" + path.slice(-47);
   }
 
-  function addAgentPlaceholder() {
-    toast("Add agent arrives in the next story.");
+  function openAddAgent() {
+    showShell("add");
+  }
+
+  function resetAddAgentForm() {
+    document.getElementById("add-agent-name").value = "";
+    document.getElementById("add-agent-git").value = "";
+    document.getElementById("add-agent-branch").value = "";
+    document.getElementById("add-agent-enabled").checked = true;
+    document.getElementById("add-agent-key").value = "";
+    err("add-agent-err");
+    document.getElementById("add-agent-busy").classList.add("hidden");
+    const btn = document.getElementById("add-agent-submit");
+    btn.disabled = false;
+    btn.textContent = "Create agent";
+  }
+
+  async function submitAddAgent() {
+    err("add-agent-err");
+    const busy = document.getElementById("add-agent-busy");
+    const btn = document.getElementById("add-agent-submit");
+    const name = document.getElementById("add-agent-name").value.trim();
+    const gitUrl = document.getElementById("add-agent-git").value.trim();
+    const branch = document.getElementById("add-agent-branch").value.trim();
+    const apiKey = document.getElementById("add-agent-key").value;
+    const enabled = document.getElementById("add-agent-enabled").checked;
+    const payload = { name, gitUrl, enabled };
+    if (branch) payload.branch = branch;
+    if (apiKey) payload.apiKey = apiKey;
+    busy.classList.remove("hidden");
+    btn.disabled = true;
+    btn.textContent = "Cloning…";
+    try {
+      const { res, body } = await api("/api/agents", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+      if (!res.ok) {
+        err("add-agent-err", body.error || "Could not create agent.");
+        return;
+      }
+      document.getElementById("add-agent-key").value = "";
+      highlightAgentName = body.name || name;
+      showShell("agents");
+      toast("Agent “" + (body.name || name) + "” added.");
+    } catch (e) {
+      err("add-agent-err", "Could not create agent.");
+    } finally {
+      busy.classList.add("hidden");
+      btn.disabled = false;
+      btn.textContent = "Create agent";
+    }
   }
 
   async function loadAgents(opts = {}) {
@@ -144,6 +202,9 @@
     tbody.innerHTML = "";
     list.forEach((a) => {
       const tr = document.createElement("tr");
+      if (highlightAgentName && a.name === highlightAgentName) {
+        tr.classList.add("highlight");
+      }
       const path = a.workDirectory || "";
       tr.innerHTML =
         "<td></td>" +
@@ -174,6 +235,17 @@
       tr.children[4].textContent = a.hasApiKey ? "Yes" : "No";
       tbody.appendChild(tr);
     });
+    if (highlightAgentName) {
+      const highlighted = highlightAgentName;
+      highlightAgentName = null;
+      setTimeout(() => {
+        tbody.querySelectorAll("tr.highlight").forEach((row) => {
+          if (row.children[0] && row.children[0].textContent === highlighted) {
+            row.classList.remove("highlight");
+          }
+        });
+      }, 4000);
+    }
   }
 
   async function setEnabled(name, enabled, toggle) {
@@ -493,8 +565,10 @@
   document.getElementById("enroll-signout").addEventListener("click", (e) => { e.preventDefault(); logout(); });
   document.getElementById("logout-btn").addEventListener("click", () => { stopAgentsRefresh(); logout(); });
   document.getElementById("agents-refresh-btn").addEventListener("click", () => loadAgents());
-  document.getElementById("agents-add-btn").addEventListener("click", addAgentPlaceholder);
-  document.getElementById("agents-empty-add-btn").addEventListener("click", addAgentPlaceholder);
+  document.getElementById("agents-add-btn").addEventListener("click", openAddAgent);
+  document.getElementById("agents-empty-add-btn").addEventListener("click", openAddAgent);
+  document.getElementById("add-agent-submit").addEventListener("click", submitAddAgent);
+  document.getElementById("add-agent-cancel").addEventListener("click", () => showShell("agents"));
   document.getElementById("nav-agents").addEventListener("click", (e) => { e.preventDefault(); showShell("agents"); });
   document.getElementById("nav-account").addEventListener("click", (e) => { e.preventDefault(); showShell("account"); });
   document.addEventListener("visibilitychange", () => {

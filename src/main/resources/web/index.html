@@ -99,6 +99,31 @@
       </table>
     </main>
 
+    <main class="panel" id="add-agent-view" hidden>
+      <h1>Add agent</h1>
+      <p class="lead">Clone a repo into <span class="path">checkout/&lt;name&gt;</span> and create a worker config.</p>
+      <label for="add-agent-name">Name</label>
+      <input id="add-agent-name" type="text" placeholder="acme-api" autocomplete="off" />
+      <p class="hint">Letters, digits, <code>.</code> <code>_</code> <code>-</code> only.</p>
+      <label for="add-agent-git">Git URL</label>
+      <input id="add-agent-git" type="text" placeholder="https://github.com/org/repo.git" />
+      <label for="add-agent-branch">Branch <span class="optional">(optional)</span></label>
+      <input id="add-agent-branch" type="text" placeholder="main" />
+      <label class="check-row">
+        <input type="checkbox" id="add-agent-enabled" checked />
+        Enabled
+      </label>
+      <p class="hint">Helper starts the worker after config lands if enabled.</p>
+      <label for="add-agent-key">API key <span class="optional">(optional)</span></label>
+      <input id="add-agent-key" type="password" autocomplete="new-password" placeholder="Leave blank if unused" />
+      <div class="row">
+        <button type="button" class="primary" id="add-agent-submit">Create agent</button>
+        <button type="button" id="add-agent-cancel">Cancel</button>
+      </div>
+      <p class="err hidden" id="add-agent-err"></p>
+      <p class="ok hidden" id="add-agent-busy">Cloning…</p>
+    </main>
+
     <main class="panel wide account" id="account-view" hidden>
       <h1>Account</h1>
 
