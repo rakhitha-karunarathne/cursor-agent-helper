@@ -21,10 +21,11 @@ class AdminAuthApiTest {
   private final ObjectMapper mapper = new ObjectMapper();
 
   @TempDir Path stateDir;
+  @TempDir Path configDir;
 
   @Test
   void bootstrapCreatesAuthFileAndLoginIssuesJwt() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       assertTrue(Files.isRegularFile(stateDir.resolve(AdminAuthStore.AUTH_FILE_NAME)));
 
       HttpResponse<String> bad = postJson(server, "/api/auth/login",

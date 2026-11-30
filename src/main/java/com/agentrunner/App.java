@@ -72,7 +72,11 @@ public final class App {
       return null;
     }
     try {
-      return AdminHttpServer.start(parsed.adminBind(), parsed.adminPort(), parsed.stateDir().toAbsolutePath().normalize());
+      return AdminHttpServer.start(
+          parsed.adminBind(),
+          parsed.adminPort(),
+          parsed.stateDir().toAbsolutePath().normalize(),
+          parsed.configDir().toAbsolutePath().normalize());
     } catch (Exception e) {
       LOG.log(Level.SEVERE,
           "Admin HTTP failed to bind on " + parsed.adminBind() + ":" + parsed.adminPort()

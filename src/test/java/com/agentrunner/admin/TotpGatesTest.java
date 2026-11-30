@@ -21,10 +21,11 @@ class TotpGatesTest {
   private final ObjectMapper mapper = new ObjectMapper();
 
   @TempDir Path stateDir;
+  @TempDir Path configDir;
 
   @Test
   void passwordGateBlocksAgentsUntilChangedThenEnrollUnlocks() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       JsonNode login = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"admin\"}", null).body());
       String token = login.path("token").asText();
@@ -67,7 +68,7 @@ class TotpGatesTest {
     AdminAuthStore.PendingEnroll b = store.beginEnroll("Backup");
     store.confirmEnroll(Totp.generateCode(b.secret(), Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       JsonNode mid = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"password123\"}", null).body());
       assertTrue(mid.path("requiresTotp").asBoolean());

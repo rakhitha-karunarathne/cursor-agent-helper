@@ -68,12 +68,36 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   padding: 0.5rem 0.65rem; border-radius: 4px; margin: 0.5rem 0;
 }
 .toolbar { display: flex; gap: 0.5rem; margin: 0.75rem 0; }
-table.devices { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
-table.devices th, table.devices td {
+table.devices, table.agents { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+table.devices th, table.devices td,
+table.agents th, table.agents td {
   text-align: left; padding: 0.45rem 0.35rem; border-bottom: 1px solid var(--border);
+  vertical-align: middle;
 }
-table.devices th { font-size: 12px; color: var(--muted); font-weight: 600; }
-table.devices .path { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+table.devices th, table.agents th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.devices .path, table.agents .path {
+  font-family: var(--mono); font-size: 12px; color: var(--muted);
+  max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+table.agents .actions { white-space: nowrap; }
+table.agents .actions button { margin-right: 0.25rem; font-size: 12px; padding: 0.25rem 0.5rem; }
+.badge {
+  display: inline-block; font-size: 12px; padding: 0.1rem 0.45rem; border-radius: 4px;
+  border: 1px solid var(--border); color: var(--muted); background: #f6f8fa;
+}
+.badge.on { color: #1a7f37; border-color: #a2d9b0; background: #dafbe1; }
+.badge.off { color: var(--muted); }
+.toggle {
+  width: 2.4rem; height: 1.25rem; appearance: none; border-radius: 999px;
+  background: #d0d7de; border: none; position: relative; cursor: pointer; vertical-align: middle;
+}
+.toggle::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem;
+  border-radius: 50%; background: #fff; transition: left 0.12s ease;
+}
+.toggle:checked { background: var(--accent); }
+.toggle:checked::after { left: calc(100% - 1.05rem); }
+.toggle:disabled { opacity: 0.55; cursor: not-allowed; }
 button.danger { color: var(--danger); border-color: #ffc1c7; }
 .hint { margin-top: 0.75rem; font-size: 13px; }
 .modal-backdrop {

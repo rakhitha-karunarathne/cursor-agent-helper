@@ -72,9 +72,31 @@
 
     <main class="panel wide" id="agents-view">
       <h1>Agents</h1>
-      <p class="lead">Fleet table arrives in a later story. Stub API is ready.</p>
-      <div class="row"><button type="button" id="agents-btn">Probe /api/agents</button></div>
-      <pre class="mono" id="agents-out"></pre>
+      <p class="lead">Workers from runtime config. Enable toggles update config only — the helper reconciles.</p>
+      <p class="err hidden" id="agents-err"></p>
+      <div class="toolbar">
+        <button type="button" class="primary" id="agents-add-btn">Add agent</button>
+        <button type="button" id="agents-refresh-btn">Refresh</button>
+      </div>
+      <div class="hidden" id="agents-empty">
+        <p class="lead">No workers yet.</p>
+        <div class="row">
+          <button type="button" class="primary" id="agents-empty-add-btn">Add agent</button>
+        </div>
+      </div>
+      <table class="agents hidden" id="agents-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Enabled</th>
+            <th>Running</th>
+            <th>Work directory</th>
+            <th>API key</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="agents-body"></tbody>
+      </table>
     </main>
 
     <main class="panel wide account" id="account-view" hidden>
