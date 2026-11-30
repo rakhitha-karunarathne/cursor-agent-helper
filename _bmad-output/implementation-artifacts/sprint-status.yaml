@@ -5,8 +5,8 @@ last_updated: 2026-11-30
 development_status:
   epic-1: in-progress
   1-1-admin-http-shell: done
-  1-2-password-login-jwt: ready-for-dev
-  1-3-totp-gates: backlog
+  1-2-password-login-jwt: done
+  1-3-totp-gates: ready-for-dev
   1-4-account-totp-devices: backlog
   1-5-agents-list-enable: backlog
   1-6-add-agent: backlog

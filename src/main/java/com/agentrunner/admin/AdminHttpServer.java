@@ -7,7 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLConnection;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Executors;
@@ -15,8 +15,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Serves the static fleet admin console from classpath {@code /web/}.
- * Additive to worker supervision — bind failures are the caller's concern.
+ * Serves the static fleet admin console from classpath {@code /web/}
+ * and authenticated admin APIs under {@code /api/}.
  */
 public final class AdminHttpServer implements AutoCloseable {
   private static final Logger LOG = Logger.getLogger(AdminHttpServer.class.getName());
@@ -25,21 +25,27 @@ public final class AdminHttpServer implements AutoCloseable {
   private final HttpServer server;
   private final String bindHost;
   private final int port;
+  private final AdminApi api;
 
-  private AdminHttpServer(HttpServer server, String bindHost, int port) {
+  private AdminHttpServer(HttpServer server, String bindHost, int port, AdminApi api) {
     this.server = server;
     this.bindHost = bindHost;
     this.port = port;
+    this.api = api;
   }
 
-  public static AdminHttpServer start(String bindHost, int port) throws IOException {
+  public static AdminHttpServer start(String bindHost, int port, Path stateDir) throws IOException {
     Objects.requireNonNull(bindHost, "bindHost");
+    Objects.requireNonNull(stateDir, "stateDir");
     if (port < 0 || port > 65535) {
       throw new IllegalArgumentException("port out of range: " + port);
     }
+    AdminAuthStore auth = new AdminAuthStore(stateDir);
+    AdminApi api = new AdminApi(auth);
     InetSocketAddress address = new InetSocketAddress(bindHost, port);
     HttpServer http = HttpServer.create(address, 0);
-    http.createContext("/", AdminHttpServer::handle);
+    AdminHttpServer wrapper = new AdminHttpServer(http, bindHost, port, api);
+    http.createContext("/", wrapper::dispatch);
     http.setExecutor(Executors.newCachedThreadPool(r -> {
       Thread t = new Thread(r, "admin-http");
       t.setDaemon(true);
@@ -47,8 +53,26 @@ public final class AdminHttpServer implements AutoCloseable {
     }));
     http.start();
     int bound = http.getAddress().getPort();
+    AdminHttpServer started = new AdminHttpServer(http, bindHost, bound, api);
     LOG.info(() -> "Admin console listening on http://" + bindHost + ":" + bound + "/");
-    return new AdminHttpServer(http, bindHost, bound);
+    return started;
+  }
+
+  /** Test helper: start with an existing auth store wiring. */
+  static AdminHttpServer startForTests(String bindHost, int port, AdminAuthStore auth) throws IOException {
+    AdminApi api = new AdminApi(auth);
+    InetSocketAddress address = new InetSocketAddress(bindHost, port);
+    HttpServer http = HttpServer.create(address, 0);
+    AdminHttpServer wrapper = new AdminHttpServer(http, bindHost, port, api);
+    http.createContext("/", wrapper::dispatch);
+    http.setExecutor(Executors.newCachedThreadPool(r -> {
+      Thread t = new Thread(r, "admin-http");
+      t.setDaemon(true);
+      return t;
+    }));
+    http.start();
+    int bound = http.getAddress().getPort();
+    return new AdminHttpServer(http, bindHost, bound, api);
   }
 
   public String bindHost() {
@@ -73,43 +97,52 @@ public final class AdminHttpServer implements AutoCloseable {
     }
   }
 
-  static void handle(HttpExchange exchange) throws IOException {
+  private void dispatch(HttpExchange exchange) throws IOException {
     try {
-      if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())
-          && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
-        exchange.getResponseHeaders().add("Allow", "GET, HEAD");
-        writeText(exchange, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");
+      String path = exchange.getRequestURI().getPath();
+      if (path != null && path.startsWith("/api/")) {
+        api.handle(exchange);
         return;
       }
-
-      String raw = exchange.getRequestURI().getPath();
-      String resource = resolveClasspathResource(raw);
-      if (resource == null) {
-        writeText(exchange, 404, "text/plain; charset=utf-8", "Not Found\n");
-        return;
-      }
-
-      try (InputStream in = openClasspath(resource)) {
-        if (in == null) {
-          writeText(exchange, 404, "text/plain; charset=utf-8", "Not Found\n");
-          return;
-        }
-        byte[] body = in.readAllBytes();
-        String contentType = contentTypeFor(resource);
-        exchange.getResponseHeaders().set("Content-Type", contentType);
-        exchange.sendResponseHeaders(200, "HEAD".equalsIgnoreCase(exchange.getRequestMethod()) ? -1 : body.length);
-        if (!"HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
-          try (OutputStream out = exchange.getResponseBody()) {
-            out.write(body);
-          }
-        } else {
-          exchange.close();
-        }
-      }
+      serveStatic(exchange);
     } catch (Exception e) {
       LOG.log(Level.WARNING, "Admin HTTP request failed: " + exchange.getRequestURI(), e);
       if (exchange.getResponseCode() == -1) {
-        writeText(exchange, 500, "text/plain; charset=utf-8", "Internal Server Error\n");
+        HttpIo.writeText(exchange, 500, "text/plain; charset=utf-8", "Internal Server Error\n");
+      }
+    }
+  }
+
+  private static void serveStatic(HttpExchange exchange) throws IOException {
+    if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())
+        && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+      exchange.getResponseHeaders().add("Allow", "GET, HEAD");
+      HttpIo.writeText(exchange, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");
+      return;
+    }
+
+    String raw = exchange.getRequestURI().getPath();
+    String resource = resolveClasspathResource(raw);
+    if (resource == null) {
+      HttpIo.writeText(exchange, 404, "text/plain; charset=utf-8", "Not Found\n");
+      return;
+    }
+
+    try (InputStream in = openClasspath(resource)) {
+      if (in == null) {
+        HttpIo.writeText(exchange, 404, "text/plain; charset=utf-8", "Not Found\n");
+        return;
+      }
+      byte[] body = in.readAllBytes();
+      String contentType = contentTypeFor(resource);
+      exchange.getResponseHeaders().set("Content-Type", contentType);
+      exchange.sendResponseHeaders(200, "HEAD".equalsIgnoreCase(exchange.getRequestMethod()) ? -1 : body.length);
+      if (!"HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+        try (OutputStream out = exchange.getResponseBody()) {
+          out.write(body);
+        }
+      } else {
+        exchange.close();
       }
     }
   }
@@ -132,7 +165,6 @@ public final class AdminHttpServer implements AutoCloseable {
     if (path.contains("\\") || path.indexOf('\0') >= 0) {
       return null;
     }
-    // Decode %2e%2e style briefly via simple reject of ".." segments after normalize-ish split
     String relative = path.substring(1);
     if (relative.isEmpty()) {
       return CLASSPATH_ROOT + "/index.html";
@@ -155,7 +187,6 @@ public final class AdminHttpServer implements AutoCloseable {
     if (candidate.isEmpty()) {
       return CLASSPATH_ROOT + "/index.html";
     }
-    // directory-style trailing slash → index.html
     if (requestPath.endsWith("/")) {
       return CLASSPATH_ROOT + "/" + candidate + "/index.html";
     }
@@ -168,7 +199,6 @@ public final class AdminHttpServer implements AutoCloseable {
     if (in != null) {
       return in;
     }
-    // Some loaders want a leading slash via getResource
     return AdminHttpServer.class.getResourceAsStream("/" + resource);
   }
 
@@ -203,20 +233,5 @@ public final class AdminHttpServer implements AutoCloseable {
     }
     String guessed = URLConnection.guessContentTypeFromName(resourcePath);
     return guessed != null ? guessed : "application/octet-stream";
-  }
-
-  private static void writeText(HttpExchange exchange, int status, String contentType, String body)
-      throws IOException {
-    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-    exchange.getResponseHeaders().set("Content-Type", contentType);
-    boolean head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod());
-    exchange.sendResponseHeaders(status, head ? -1 : bytes.length);
-    if (head) {
-      exchange.close();
-      return;
-    }
-    try (OutputStream out = exchange.getResponseBody()) {
-      out.write(bytes);
-    }
   }
 }
