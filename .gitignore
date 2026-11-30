@@ -1,0 +1,49 @@
+# Build
+target/
+
+# Local clones / tooling checkouts (not part of the product)
+.tools/
+
+# Machine-local Cursor hooks (absolute paths)
+.cursor/hooks.json
+
+# Personal BMAD overrides
+_bmad/custom/*.user.toml
+_bmad/config.user.yaml
+
+# IDE
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Logs anywhere
+*.log
+*.old.log
+
+# Legacy / accidental roots (use runtime/ instead)
+/state/
+/workers/
+
+# Runtime structure is tracked via .gitkeep only.
+# Do not version config, logs, state, data, checkouts, or published binaries/scripts.
+runtime/config/**
+!runtime/config/.gitkeep
+!runtime/config/fleet-manager.json
+
+runtime/checkout/**
+!runtime/checkout/.gitkeep
+
+runtime/executable/**
+!runtime/executable/.gitkeep
+
+runtime/service/**
+!runtime/service/.gitkeep
+
+runtime/state/**
+!runtime/state/.gitkeep
+!runtime/state/log/
+!runtime/state/log/.gitkeep
+!runtime/state/data/
+!runtime/state/data/.gitkeep
