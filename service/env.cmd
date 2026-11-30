@@ -9,7 +9,7 @@ for %%I in ("%~dp0..") do set "APP_HOME=%%~fI"
 if not defined JAR_PATH set "JAR_PATH=%APP_HOME%\executable\agent-runner.jar"
 if not defined CONFIG_DIR set "CONFIG_DIR=%APP_HOME%\config"
 if not defined STATE_DIR set "STATE_DIR=%APP_HOME%\state"
-if not defined LOG_DIR set "LOG_DIR=%APP_HOME%\state\log"
+if not defined LOG_DIR set "LOG_DIR=%APP_HOME%\state"
 if not defined AGENT_COMMAND set "AGENT_COMMAND=agent"
 
 if not defined JAVA_EXE (

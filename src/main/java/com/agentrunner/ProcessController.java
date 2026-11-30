@@ -11,20 +11,13 @@ import java.util.concurrent.TimeUnit;
 
 public class ProcessController {
   private final String agentCommand;
-  private final Path logDir;
-  private final Path workerDataRoot;
+  private final WorkerLayout layout;
   private final LogRotator logRotator;
 
-  public ProcessController(String agentCommand, Path logDir) {
-    // logDir is normally <state>/log → data lives at <state>/data
-    this(agentCommand, logDir, logDir.resolveSibling("data"));
-  }
-
-  public ProcessController(String agentCommand, Path logDir, Path workerDataRoot) {
+  public ProcessController(String agentCommand, Path stateDir) {
     this.agentCommand = agentCommand;
-    this.logDir = logDir;
-    this.workerDataRoot = workerDataRoot;
-    this.logRotator = new LogRotator(logDir);
+    this.layout = new WorkerLayout(stateDir);
+    this.logRotator = new LogRotator(stateDir);
   }
 
   public LogRotator logRotator() {
@@ -32,12 +25,13 @@ public class ProcessController {
   }
 
   public StartedProcess start(String name, String workDirectory, String apiKey) throws IOException {
-    Files.createDirectories(logDir);
-    Path dataDir = workerDataRoot.resolve(sanitize(name)).toAbsolutePath().normalize();
+    Path home = layout.home(name);
+    Path dataDir = layout.dataDir(name).toAbsolutePath().normalize();
     Files.createDirectories(dataDir);
 
-    Path stdout = logDir.resolve(name + ".out.log");
-    Path stderr = logDir.resolve(name + ".err.log");
+    Path stdout = layout.outLog(name);
+    Path stderr = layout.errLog(name);
+    Files.createDirectories(home);
     logRotator.rotateIfNeeded(stdout);
     logRotator.rotateIfNeeded(stderr);
 
@@ -109,10 +103,6 @@ public class ProcessController {
     command.add(name);
     command.add("start");
     return command;
-  }
-
-  private static String sanitize(String name) {
-    return name.replaceAll("[^a-zA-Z0-9._-]", "_");
   }
 
   static void ensureGitOnPath(Map<String, String> env) {

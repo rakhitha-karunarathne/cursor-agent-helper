@@ -1,3 +1,6 @@
+# Default: config / state / checkout live inside the container (lost on remove).
+# For host-backed dirs (survive recreate, inspect from Windows):
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d
 services:
   agent-helper:
     build:
@@ -7,8 +10,4 @@ services:
     environment:
       AGENT_COMMAND: mock-agent
       CURSOR_AGENT_HELPER_API_KEY: ${CURSOR_AGENT_HELPER_API_KEY:-}
-    volumes:
-      - ../runtime/config:/app/runtime/config
-      - ../runtime/state:/app/runtime/state
-      - ../runtime/checkout:/app/runtime/checkout
     restart: unless-stopped

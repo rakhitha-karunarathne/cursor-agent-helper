@@ -1,0 +1,12 @@
+# Bind-mount runtime dirs to the host (optional).
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d
+# Combine with git overlays as needed:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml \
+#     -f docker/docker-compose.git.yml --env-file docker/.env up --build -d
+services:
+  agent-helper:
+    volumes:
+      - ../runtime/config:/app/runtime/config
+      - ../runtime/state:/app/runtime/state
+      - ../runtime/checkout:/app/runtime/checkout

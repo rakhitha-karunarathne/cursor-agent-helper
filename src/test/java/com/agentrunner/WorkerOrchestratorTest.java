@@ -41,7 +41,7 @@ class WorkerOrchestratorTest {
     orch.bootstrap();
     assertEquals(1, processes.starts.size());
     assertEquals(workA.toAbsolutePath().toString(), processes.starts.get(0).workDirectory());
-    assertTrue(Files.exists(stateDir.resolve("alpha.json")));
+    assertTrue(Files.exists(stateDir.resolve("alpha").resolve("worker.json")));
 
     Files.writeString(config, """
         {
@@ -62,7 +62,7 @@ class WorkerOrchestratorTest {
         """.formatted(jsonPath(workB)));
     orch.onConfigCreatedOrModified(config);
     assertEquals(2, processes.stops.size());
-    assertFalse(Files.exists(stateDir.resolve("alpha.json")));
+    assertFalse(Files.exists(stateDir.resolve("alpha").resolve("worker.json")));
 
     Files.delete(config);
     orch.onConfigDeleted(config);

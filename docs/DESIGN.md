@@ -46,16 +46,15 @@ runtime/
   executable/   # jar each build
   service/      # cmd + sh + unit each build
   config/       # control plane (mostly gitignored)
-  state/log     # logs
-  state/data    # agent data
+  state/<name>/ # worker.json, data/, out.log, err.log
   checkout/     # cloned repos
 ```
 
 `mvn package` antrun publishes executable + service scripts. Operators run from `runtime/service`.
 
-### 7. Fleet-manager meta-agent
+### 7. Fleet admin (UI; meta-agent retired)
 
-A worker whose `work_directory` is `runtime/` owns fleet operations via skill instructions: clone into `checkout/<name>`, write `config/<name>.json`, toggle `enabled`, delete config, and delete checkout trees **only** when `work_directory` is under `checkout/`. Process kills remain the supervisor’s job.
+Fleet ops (`list` / `create` / `edit` / `delete`) are owned by an authenticated admin UI/API that performs the same file/git mutations (clone into `checkout/<name>`, write `config/<name>.json`, toggle `enabled`, delete config, sandboxed checkout delete). Every configured agent is a **worker**. The fleet-manager meta-agent and Ask admin prompt are out of scope. Process kills remain the supervisor’s job.
 
 ### 8. Log policy
 
@@ -73,7 +72,7 @@ Same JAR on Linux via `run.sh` / systemd / Compose. `OsSupport` keeps Windows Gi
 
 - **Files are the API** — enable/disable/delete via JSON; don’t teach agents to kill PIDs.
 - **Debuggable by design** — indented state JSON + `index.json`.
-- **Least privilege for deletion** — fleet-manager may wipe only `checkout/…`.
+- **Least privilege for deletion** — admin may wipe only `checkout/…` when `work_directory` is under checkout.
 - **Build publishes runtime** — no hand-copying jars into service paths.
 - **OS-specific packaging, shared core** — one Java supervisor; host scripts per platform.
 

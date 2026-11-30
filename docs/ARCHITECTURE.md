@@ -6,8 +6,8 @@
 
 ```
 ┌─────────────────────┐     JSON create/edit/delete      ┌──────────────────────┐
-│ Fleet-manager agent │ ───────────────────────────────► │ runtime/config/*.json │
-│ (work_dir=runtime)  │                                   └──────────┬───────────┘
+│ Fleet admin UI/API  │ ───────────────────────────────► │ runtime/config/*.json │
+│ (authenticated)     │      + git clone under checkout/ └──────────┬───────────┘
 └─────────────────────┘                                              │
                                                                      ▼
                                                           ┌──────────────────────┐
@@ -96,13 +96,13 @@ Child working directory = `work_directory`.
 |------|-----------------------------|
 | Windows | NSSM service `CursorAgentHelper`, or `run.cmd` foreground |
 | Linux | systemd unit `cursor-agent-helper.service`, or `run.sh` |
-| Docker | `docker/docker-compose.yml` (mounts `runtime/config` + `runtime/state`) |
+| Docker | `docker/docker-compose.yml` (ephemeral in-container runtime; optional `docker-compose.persist.yml` host mounts) |
 
 `mvn package` publishes jar + `service/*.cmd` + `service/*.sh` + systemd unit into `runtime/`.
 
 ## 6. Persistence
 
-### Config (operator / fleet-manager)
+### Config (operator / admin UI)
 
 ```json
 {
@@ -112,16 +112,16 @@ Child working directory = `work_directory`.
 }
 ```
 
-Filename stem = worker name. Only `runtime/config/fleet-manager.json` is version-controlled.
+Filename stem = worker name. Worker configs under `runtime/config/` are gitignored (JSON only; no database). Fleet admin: [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md).
 
 ### State (service-owned)
 
 | Path | Purpose |
 |------|---------|
-| `state/<name>.json` | Running snapshot (no secrets) |
-| `state/index.json` | Human summary |
-| `state/data/<name>/` | Cursor worker data + lock |
-| `state/log/<name>.{out,err}.log` | Worker streams (+ rotated `*.old.log`) |
+| `state/index.json` | Human summary (helper-owned) |
+| `state/<name>/worker.json` | Running snapshot (no secrets) |
+| `state/<name>/data/` | Cursor worker data + lock |
+| `state/<name>/out.log`, `err.log` | Streams (+ rotated `*.old.log` in same dir) |
 
 ## 7. Auth
 
@@ -133,10 +133,12 @@ Fingerprint in state: `api_key_source` = `config:<hash>` \| `env:<hash>` \| `non
 
 ## 8. Logging
 
-- Rotate active `*.log` at **10 MB** → `name.log.yyyy-MM-dd-HHmmss.old.log`
+- Per-worker home: `state/<name>/` (`worker.json`, `data/`, `out.log`, `err.log`)
+- Rotate active `*.log` at **10 MB** → `name.log.yyyy-MM-dd-HHmmss.old.log` (same dir)
 - Locked files: copy + truncate
 - Delete `*.old.log` older than **30 days**
 - NSSM file rotation disabled (`AppRotateFiles 0`)
+- Admin UI tails via `GET /api/agents/{name}/logs` (helper reads all worker homes)
 
 ## 9. Repository layout
 
@@ -154,8 +156,7 @@ cursor-agent-helper/
     ├── service/
     ├── config/
     ├── checkout/
-    ├── state/{log,data}/
-    └── .agents/skills/fleet-manager/
+    └── state/<name>/{worker.json,data,out.log,err.log}
 ```
 
 ## 10. Failure modes

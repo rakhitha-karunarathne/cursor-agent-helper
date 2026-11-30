@@ -44,7 +44,6 @@ cd runtime/service
 java -jar runtime/executable/agent-runner.jar \
   --config-dir runtime/config \
   --state-dir runtime/state \
-  --log-dir runtime/state/log \
   --interactive
 ```
 
@@ -108,7 +107,12 @@ docker compose -f docker/docker-compose.yml up --build -d
 
 - Image: Eclipse Temurin 21 + `git` + `gh` + Maven  
 - Default `AGENT_COMMAND=mock-agent` (see `docker/mock-agent.sh`)  
-- Mounts: `runtime/config`, `runtime/state`, `runtime/checkout`  
+- **Ephemeral runtime (default):** `config` / `state` / `checkout` stay inside the container. `docker compose … down -v` or removing the container discards them (working copies only — remotes still have the code).  
+- **Host-backed (optional):** add `docker/docker-compose.persist.yml` to bind-mount `../runtime/{config,state,checkout}` when you want to inspect or keep dirs across recreate.
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d
+```
 
 ### GitHub-enabled (HTTPS token primary)
 
@@ -164,6 +168,18 @@ bash scripts/test-linux.sh
 
 Builds `cursor-agent-helper-test:local` and runs `mvn test` with `RUN_LINUX_SMOKE=1` inside the container (unit tests + mock-agent lifecycle IT).
 
+**Required for fleet/admin changes:** run this script (or an equivalent Compose bring-up) on local Docker before calling the work done. Host `mvn test` on Windows alone is not enough — isolation, state layout, and later HTTP console behavior are verified in the Linux container.
+
+### Compose smoke (optional manual)
+
+```bash
+docker compose -f docker/docker-compose.yml up --build -d
+docker compose -f docker/docker-compose.yml logs -f
+docker compose -f docker/docker-compose.yml down
+```
+
+Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only when you need host-mounted `runtime/` dirs.
+
 ## 7. Worker configuration
 
 ### File naming
@@ -185,7 +201,7 @@ Builds `cursor-agent-helper-test:local` and runs `mvn test` with `RUN_LINUX_SMOK
 | `enabled` | yes | `true` start/keep; `false` stop |
 | `api_key` | no | If omitted/blank, env cascade is used |
 
-`fleet-manager.json` is the only config file committed to git. Other worker JSON files are gitignored.
+Worker JSON files under `runtime/config/` are gitignored. Fleet admin is the web UI/API ([FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)); do not commit secrets in worker configs.
 
 ### Live updates
 
@@ -209,13 +225,13 @@ Passed to the worker as `CURSOR_API_KEY` only. State files store a fingerprint (
 
 | Path | Purpose |
 |------|---------|
-| `runtime/state/<name>.json` | PID, paths, status for one worker |
 | `runtime/state/index.json` | Human-readable summary |
-| `runtime/state/data/<name>/` | Per-worker `CURSOR_DATA_DIR` |
-| `runtime/state/log/<name>.out.log` | Worker stdout |
-| `runtime/state/log/<name>.err.log` | Worker stderr |
+| `runtime/state/<name>/worker.json` | PID, paths, status for one worker |
+| `runtime/state/<name>/data/` | Per-worker `CURSOR_DATA_DIR` |
+| `runtime/state/<name>/out.log` | Worker stdout |
+| `runtime/state/<name>/err.log` | Worker stderr |
 
-Log rotation: active logs at **10 MB**; rotated `*.old.log` older than **30 days** deleted.
+Log rotation: active logs at **10 MB**; rotated `*.old.log` older than **30 days** deleted (helper walks each worker home). Admin UI reads tails via `GET /api/agents/{name}/logs` (see [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)).
 
 ## 10. My Machines picker
 
@@ -232,12 +248,9 @@ Log rotation: active logs at **10 MB**; rotated `*.old.log` older than **30 days
 3. Restart the worker (toggle `enabled`, or restart the helper).  
 4. Refresh the picker.
 
-## 11. Fleet manager
+## 11. Fleet admin (UI)
 
-Config: `runtime/config/fleet-manager.json`  
-Skill: `runtime/.agents/skills/fleet-manager/SKILL.md`
-
-Toggle JSON only—do not teach the fleet-manager to kill worker PIDs directly.
+Workers are managed via the authenticated admin UI/HTTP API over JSON configs and checkouts — [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md), [FLEET-UI.md](./FLEET-UI.md). No Ask admin agent; no fleet-manager meta-agent. The helper still only reacts to `config/*.json` changes (no process kills from the admin path).
 
 ## 12. Troubleshooting
 
@@ -246,7 +259,7 @@ Toggle JSON only—do not teach the fleet-manager to kill worker PIDs directly.
 | Jar missing | `mvn package` |
 | `agent` not found | Cursor CLI install; PATH / `CURSOR_AGENT_DIR` / `AGENT_COMMAND` |
 | Grayed My Machines | Git remote + Git on PATH; restart workers |
-| `WorkerDaemonAlreadyRunningError` | Unique `state/data/<name>`; stale `worker.lock` cleared on start |
+| `WorkerDaemonAlreadyRunningError` | Unique `state/<name>/data`; stale `worker.lock` cleared on start |
 | Service won’t stop agents | Prefer `stop.cmd` / `stop.sh`; wait for graceful window |
 | Linux smoke fails locally | Use `scripts/test-linux.sh` (needs Docker) |
 
