@@ -3,7 +3,7 @@
 
 ## agent_runner
 
-Cursor Agent Helper — Java 21/Maven supervisor for Cursor My Machines workers (Windows, Linux, Docker). The runtime supervisor is stable; current product work is the admin/fleet side. Planning and deeper docs live in `docs/` (start at `docs/index.md`).
+Cursor Agent Helper — Java 21/Maven supervisor for Cursor My Machines workers (Windows, Linux, Docker). The runtime supervisor and fleet admin console (HTTP UI/API on `:7400`) are shipped; prefer small admin/fleet follow-ups over drive-by supervisor refactors. Planning and deeper docs live in `docs/` (start at `docs/index.md`).
 
 ## Policy
 

@@ -29,23 +29,26 @@ The supervisor is a **watcher + process controller**. It does not embed the Curs
 
 | Component | Responsibility |
 |-----------|----------------|
-| `App` | CLI args, wiring, shutdown hook, interactive `exit` |
+| `App` | CLI args, wiring, admin HTTP, shutdown hook, interactive `exit` |
 | `ConfigWatcher` | FS events, debounce, health interval |
-| `ConfigLoader` | Parse worker JSON |
+| `ConfigLoader` | Parse `config/workers/*.json` |
 | `WorkerOrchestrator` | Reconcile desired ↔ running |
-| `ProcessController` | Build command, env, start/stop process tree |
-| `OsSupport` | OS detection, Git-on-PATH helpers |
-| `StateStore` | Persist runtime JSON + index |
-| `ApiKeyResolver` | Auth cascade |
+| `ProcessController` | Build command, env, start/stop process tree (optional `runuser` on Linux) |
+| `OsSupport` | OS detection, Git-on-PATH helpers, worker OS-user spawn |
+| `StateStore` | Persist per-worker homes + `index.json` |
+| `WorkerLayout` | Paths under `state/<name>/` |
+| `ApiKeyResolver` | Worker auth cascade |
 | `LogRotator` | Size/age log maintenance |
+| `admin.*` | Console: JWT/password/TOTP, `FleetService` file/git ops, static UI |
 
 ## 3. Control flows
 
 ### 3.1 Bootstrap
 
-1. Load `state/*.json` (except `index.json`)
+1. Load per-worker `state/<name>/worker.json` (and legacy `state/<name>.json` if present); skip `index.json` / auth files
 2. Adopt alive PIDs; drop stale state
-3. `reconcileAll()` against the config directory
+3. Optionally start admin HTTP (`AdminHttpServer` on `--admin-bind`/`--admin-port`)
+4. `reconcileAll()` against `config/workers/`
 
 ### 3.2 Config change (debounced ~400 ms)
 
@@ -73,13 +76,19 @@ Shutdown hook → `stopAll()`:
 **Windows** (non-`.exe` agent):
 
 ```text
-cmd.exe /c agent worker --worker-dir <abs> --data-dir <state>/data/<name> --name <name> start
+cmd.exe /c agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> start
 ```
 
-**Linux / Unix:**
+**Linux / Unix** (default shared principal):
 
 ```text
-agent worker --worker-dir <abs> --data-dir <state>/data/<name> --name <name> start
+agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> start
+```
+
+**Linux / Docker with `WORKER_OS_USER` set** (ADR-016): helper `chown`s the worker home and checkout, then:
+
+```text
+runuser -u <user> -- agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> start
 ```
 
 Env on the child:
@@ -112,7 +121,13 @@ Child working directory = `work_directory`.
 }
 ```
 
-Filename stem = worker name. Worker configs under `runtime/config/` are gitignored (JSON only; no database). Fleet admin: [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md).
+Filename stem = worker name. Worker configs live under `runtime/config/workers/` (gitignored; JSON only; no database). Fleet admin: [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md).
+
+### Admin (helper-owned)
+
+| Path | Purpose |
+|------|---------|
+| `admin/admin-auth.json` | Console username, password hash, JWT secret, TOTP devices |
 
 ### State (service-owned)
 
@@ -125,11 +140,15 @@ Filename stem = worker name. Worker configs under `runtime/config/` are gitignor
 
 ## 7. Auth
 
+**Workers** (API key cascade):
+
 1. JSON `api_key` (non-blank)  
 2. `CURSOR_AGENT_HELPER_API_KEY`  
 3. `CURSOR_API_KEY`  
 
 Fingerprint in state: `api_key_source` = `config:<hash>` \| `env:<hash>` \| `none`. Secrets never written to state.
+
+**Console** (separate from worker keys): password → short-lived JWT; TOTP only when ≥1 device is enrolled. See [FLEET-UI.md](./FLEET-UI.md) and [USAGE.md](./USAGE.md) §11.
 
 ## 8. Logging
 
@@ -154,7 +173,8 @@ cursor-agent-helper/
 └── runtime/                 # Ops root after mvn package
     ├── executable/
     ├── service/
-    ├── config/
+    ├── config/workers/
+    ├── admin/               # admin-auth.json
     ├── checkout/
     └── state/<name>/{worker.json,data,out.log,err.log}
 ```
@@ -163,13 +183,16 @@ cursor-agent-helper/
 
 | Failure | Mitigation |
 |---------|------------|
-| Shared data-dir lock under SYSTEM | Per-worker `--data-dir` under `state/data` |
+| Shared data-dir lock under SYSTEM | Per-worker `--data-dir` under `state/<name>/data` |
 | Stale `worker.lock` | Delete before start |
 | FS event storms | Debounce + OVERFLOW full reconcile |
 | My Machines `repos: []` | Git on PATH + real remotes in `work_directory` |
 | Service stop leaving agents | Shutdown hook + graceful stop window |
+| Compose recreate loses console login | Ephemeral runtime (ADR-018); use persist overlay for `admin/` |
 
 ## 11. Non-goals (current)
 
 - Auto-restart of unexpectedly dead enabled workers until a config event or supervisor restart/bootstrap
 - Bundling a real Cursor CLI inside the default Docker image (mock agent used for tests/demos)
+- First-party Cloudflare Tunnel productization (operators may tunnel localhost themselves)
+- Windows worker OS-principal switch (Linux/Docker only today)

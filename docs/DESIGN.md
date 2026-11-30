@@ -35,7 +35,7 @@ An early shutdown hook deliberately left workers running (survive NSSM restarts)
 
 First Windows runs failed with `WorkerDaemonAlreadyRunningError` on the SYSTEM profile’s shared `worker.lock`.
 
-**Fix:** per-worker `--data-dir` / `CURSOR_DATA_DIR` under `state/data/<name>`, and delete stale `worker.lock` before start.
+**Fix:** per-worker `--data-dir` / `CURSOR_DATA_DIR` under `state/<name>/data`, and delete stale `worker.lock` before start (later refined by ADR-017).
 
 ### 6. Runtime layout
 
@@ -43,18 +43,19 @@ Ops needed a stable on-disk contract separate from Maven `target/`:
 
 ```
 runtime/
-  executable/   # jar each build
-  service/      # cmd + sh + unit each build
-  config/       # control plane (mostly gitignored)
-  state/<name>/ # worker.json, data/, out.log, err.log
-  checkout/     # cloned repos
+  executable/        # jar each build
+  service/           # cmd + sh + unit each build
+  config/workers/    # worker JSON control plane (gitignored)
+  admin/             # console auth (admin-auth.json)
+  state/<name>/      # worker.json, data/, out.log, err.log
+  checkout/          # cloned repos
 ```
 
 `mvn package` antrun publishes executable + service scripts. Operators run from `runtime/service`.
 
 ### 7. Fleet admin (UI; meta-agent retired)
 
-Fleet ops (`list` / `create` / `edit` / `delete`) are owned by an authenticated admin UI/API that performs the same file/git mutations (clone into `checkout/<name>`, write `config/<name>.json`, toggle `enabled`, delete config, sandboxed checkout delete). Every configured agent is a **worker**. The fleet-manager meta-agent and Ask admin prompt are out of scope. Process kills remain the supervisor’s job.
+Fleet ops (`list` / `create` / `edit` / `delete` / `logs`) are owned by an authenticated admin UI/API that performs the same file/git mutations (clone into `checkout/<name>`, write `config/workers/<name>.json`, toggle `enabled`, delete config, sandboxed checkout delete, sandboxed log read). Every configured agent is a **worker**. The fleet-manager meta-agent and Ask admin prompt are out of scope. Process kills remain the supervisor’s job. Console auth: password change gate on first login; TOTP enrollment optional (required at login only when enrolled).
 
 ### 8. Log policy
 
@@ -81,10 +82,13 @@ Same JAR on Linux via `run.sh` / systemd / Compose. `OsSupport` keeps Windows Gi
 1. **No auto-restart on unexpected worker exit** during a quiet period — health tick clears state but does not re-spawn until bootstrap or a config reconcile event.
 2. **Local System / headless accounts** — API keys preferred; interactive login needs account changes (NSSM Log on, systemd user, etc.).
 3. **Real Cursor CLI in Docker** — default image uses mock agent; production images must supply a real binary.
+4. **Cloudflare Tunnel as a productized story** — deferred; operators may point a tunnel at localhost themselves.
+5. **Windows worker OS principal** — ADR-016 isolation is Linux/Docker only today.
 
 ## Related docs
 
 - [Decision Records](./DECISIONS.md)
-- [Fleet Manager Contract](./FLEET-MANAGER.md)
+- [Fleet workflows](./FLEET-WORKFLOWS.md) · [Fleet UI](./FLEET-UI.md)
+- [Fleet Manager (retired)](./FLEET-MANAGER.md)
 - [Architecture](./ARCHITECTURE.md)
 - [Usage](./USAGE.md)

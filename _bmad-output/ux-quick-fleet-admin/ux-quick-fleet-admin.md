@@ -17,7 +17,7 @@ Single-operator fleet console: sign-in, first-login gates, **later password chan
 
 ## Key flow
 
-Operator opens console → login → TOTP (if enrolled) → forced password change and/or TOTP enroll gates → Agents. Account for voluntary password change and TOTP reset. See EXPERIENCE § Key flows A–E.
+Operator opens console → login → TOTP (if enrolled) → forced password change (if needed) → Agents. Account for voluntary password change and optional TOTP devices. See EXPERIENCE § Key flows A–E; shipped contract: `docs/FLEET-UI.md`.
 
 ## States and microcopy
 

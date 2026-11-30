@@ -48,7 +48,10 @@ Workers are started with `--worker-dir` on real git checkouts and Git on PATH so
 Inspect `runtime/state/index.json` for running PIDs and paths. Per-worker stdout/stderr logs rotate at 10 MB and old rotated files are cleaned up after 30 days.
 
 ### Fleet admin (web UI)
-Operators manage workers through an authenticated admin UI/API over the same JSON configs and checkouts (no database, no meta-agent). Default console: `http://127.0.0.1:7400/` (Compose publishes `7400`). Runbook: [docs/USAGE.md](docs/USAGE.md) §11; contracts: [docs/FLEET-WORKFLOWS.md](docs/FLEET-WORKFLOWS.md), [docs/FLEET-UI.md](docs/FLEET-UI.md).
+Operators manage workers through an authenticated admin UI/API over the same JSON configs and checkouts (no database, no meta-agent): list/enable, add (clone), edit/delete, and log tails. First login forces a password change; TOTP is optional (required at login only after enrollment). Default console: `http://127.0.0.1:7400/` (Compose publishes `7400`). Auth file: `runtime/admin/admin-auth.json`. Runbook: [docs/USAGE.md](docs/USAGE.md) §11; contracts: [docs/FLEET-WORKFLOWS.md](docs/FLEET-WORKFLOWS.md), [docs/FLEET-UI.md](docs/FLEET-UI.md).
+
+### Optional Linux worker isolation
+On Linux/Docker, set `WORKER_OS_USER` (or use `docker-compose.isolation.yml`) so workers run as a dedicated OS user via `runuser` ([USAGE.md](docs/USAGE.md) §12, ADR-016). Windows isolation is not wired yet.
 
 ### Maven publish into a clear runtime layout
 `mvn package` builds a shaded JAR and copies Windows `.cmd`, Linux `.sh`, and the systemd unit into `runtime/service/`.
@@ -122,7 +125,7 @@ mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-By default `config` / `admin` / `state` / `checkout` stay **inside** the container (lost on remove — including admin auth). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/` dirs. Compose publishes the admin console on host port **7400** (`ADMIN_BIND=0.0.0.0` in-container). Default image uses a **mock** `agent` for demos/tests.
+By default `config` / `admin` / `state` / `checkout` stay **inside** the container (lost on remove — including admin auth). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/{config,admin,state,checkout}`. Compose publishes the admin console on host port **7400** (`ADMIN_BIND=0.0.0.0` in-container). Open `http://127.0.0.1:7400/` after start. Default image uses a **mock** `agent` for demos/tests.
 
 For real GitHub work (`git` + `gh` with HTTPS token, optional SSH), copy `docker/.env.example` → `docker/.env` and:
 
@@ -136,7 +139,9 @@ See [docs/USAGE.md](docs/USAGE.md) (Docker section) and [ADR-014](docs/DECISIONS
 
 ## Add a worker
 
-1. Copy a template into `runtime/config/workers/<name>.json`.
+Prefer the admin console (**Agents → Add**), or drop a JSON file by hand:
+
+1. Create `runtime/config/workers/<name>.json`.
 2. Point `work_directory` at a **git checkout with a remote**:
 
 ```json
@@ -148,7 +153,7 @@ See [docs/USAGE.md](docs/USAGE.md) (Docker section) and [ADR-014](docs/DECISIONS
 
 3. The filename without `.json` is the worker name.
 
-Check status: `runtime/state/index.json` and `runtime/state/<name>/out.log`.
+Check status: `runtime/state/index.json` and `runtime/state/<name>/out.log` (or **Logs** in the console).
 
 ---
 
@@ -175,13 +180,17 @@ The helper passes the resolved key to the worker as `CURSOR_API_KEY` and never s
 
 ```
 cursor-agent-helper/
-├── src/                    # Java supervisor + tests
+├── src/                    # Java supervisor + admin console + tests
 ├── service/                # .cmd / .sh / systemd unit (copied to runtime/service)
 ├── docker/                 # Dockerfile, compose, mock-agent
 ├── scripts/test-linux.sh   # Run Linux tests in Docker from Windows/WSL
 ├── templates/              # Example worker JSON
-├── docs/                   # Architecture, decisions, usage
+├── docs/                   # Architecture, decisions, usage, fleet contracts
 └── runtime/                # Operational root after `mvn package`
+    ├── config/workers/     # Worker JSON
+    ├── admin/              # Console auth
+    ├── state/              # Per-worker homes + index
+    └── checkout/           # Cloned repos
 ```
 
 ---
@@ -189,8 +198,9 @@ cursor-agent-helper/
 ## Documentation
 
 - **[docs/index.md](docs/index.md)** — documentation map  
-- **[Usage](docs/USAGE.md)** — configs, auth, Windows/Linux/Docker ops, troubleshooting  
-- **[Architecture](docs/ARCHITECTURE.md)** · **[Decisions](docs/DECISIONS.md)** · **[Design](docs/DESIGN.md)** · **[Fleet manager](docs/FLEET-MANAGER.md)**  
+- **[Usage](docs/USAGE.md)** — configs, console, Windows/Linux/Docker ops, isolation, troubleshooting  
+- **[Fleet workflows](docs/FLEET-WORKFLOWS.md)** · **[Fleet UI](docs/FLEET-UI.md)**  
+- **[Architecture](docs/ARCHITECTURE.md)** · **[Decisions](docs/DECISIONS.md)** · **[Design](docs/DESIGN.md)**  
 
 ---
 
