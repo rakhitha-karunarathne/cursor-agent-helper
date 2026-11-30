@@ -11,6 +11,8 @@
 
   let removeTargetId = null;
   let maxDevices = 10;
+  let agentsRefreshTimer = null;
+  let agentsViewVisible = false;
 
   function token() { return sessionStorage.getItem(TOKEN_KEY); }
   function setToken(v) { v ? sessionStorage.setItem(TOKEN_KEY, v) : sessionStorage.removeItem(TOKEN_KEY); }
@@ -78,7 +80,123 @@
     account.hidden = !isAccount;
     navAgents.classList.toggle("active", !isAccount);
     navAccount.classList.toggle("active", isAccount);
-    if (isAccount) loadDevices();
+    agentsViewVisible = !isAccount;
+    if (isAccount) {
+      stopAgentsRefresh();
+      loadDevices();
+    } else {
+      loadAgents();
+      startAgentsRefresh();
+    }
+  }
+
+  function startAgentsRefresh() {
+    stopAgentsRefresh();
+    agentsRefreshTimer = setInterval(() => {
+      if (agentsViewVisible && !document.hidden) loadAgents({ quiet: true });
+    }, 5000);
+  }
+
+  function stopAgentsRefresh() {
+    if (agentsRefreshTimer) {
+      clearInterval(agentsRefreshTimer);
+      agentsRefreshTimer = null;
+    }
+  }
+
+  function truncatePath(path) {
+    if (!path) return "—";
+    if (path.length <= 48) return path;
+    return "…" + path.slice(-47);
+  }
+
+  function addAgentPlaceholder() {
+    toast("Add agent arrives in the next story.");
+  }
+
+  async function loadAgents(opts = {}) {
+    if (!opts.quiet) err("agents-err");
+    const { res, body } = await api("/api/agents");
+    if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+    if (res.status === 403) {
+      applySession({
+        mustChangePassword: /password/i.test(body.error || ""),
+        mustEnrollTotp: /authenticator/i.test(body.error || "")
+      });
+      return;
+    }
+    if (!res.ok) {
+      err("agents-err", body.error || "Could not load agents.");
+      return;
+    }
+    const list = body.agents || [];
+    const empty = document.getElementById("agents-empty");
+    const table = document.getElementById("agents-table");
+    const tbody = document.getElementById("agents-body");
+    if (list.length === 0) {
+      empty.classList.remove("hidden");
+      table.classList.add("hidden");
+      tbody.innerHTML = "";
+      return;
+    }
+    empty.classList.add("hidden");
+    table.classList.remove("hidden");
+    tbody.innerHTML = "";
+    list.forEach((a) => {
+      const tr = document.createElement("tr");
+      const path = a.workDirectory || "";
+      tr.innerHTML =
+        "<td></td>" +
+        "<td><input type=\"checkbox\" class=\"toggle\" /></td>" +
+        "<td><span class=\"badge\"></span></td>" +
+        "<td class=\"path\"></td>" +
+        "<td></td>" +
+        "<td class=\"actions\">" +
+        "<button type=\"button\" disabled title=\"Coming soon\">Edit</button>" +
+        "<button type=\"button\" disabled title=\"Coming soon\">Delete</button>" +
+        "<button type=\"button\" disabled title=\"Coming soon\">Logs</button>" +
+        "</td>";
+      tr.children[0].textContent = a.name || "";
+      const toggle = tr.querySelector("input.toggle");
+      toggle.checked = !!a.enabled;
+      toggle.addEventListener("change", () => setEnabled(a.name, toggle.checked, toggle));
+      const badge = tr.querySelector(".badge");
+      if (a.running) {
+        badge.textContent = "Running";
+        badge.classList.add("on");
+      } else {
+        badge.textContent = "Stopped";
+        badge.classList.add("off");
+      }
+      const pathCell = tr.children[3];
+      pathCell.textContent = truncatePath(path);
+      pathCell.title = path;
+      tr.children[4].textContent = a.hasApiKey ? "Yes" : "No";
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function setEnabled(name, enabled, toggle) {
+    err("agents-err");
+    toggle.disabled = true;
+    try {
+      const { res, body } = await api("/api/agents/" + encodeURIComponent(name), {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+      if (!res.ok) {
+        toggle.checked = !enabled;
+        err("agents-err", body.error || "Could not update agent.");
+        return;
+      }
+      await loadAgents({ quiet: true });
+    } catch (e) {
+      toggle.checked = !enabled;
+      err("agents-err", "Could not update agent.");
+    } finally {
+      toggle.disabled = false;
+    }
   }
 
   async function login() {
@@ -354,19 +472,6 @@
     await loadDevices();
   }
 
-  async function probeAgents() {
-    const { res, body } = await api("/api/agents");
-    if (res.status === 401) { logout("Session expired. Sign in again."); return; }
-    if (res.status === 403) {
-      applySession({
-        mustChangePassword: /password/i.test(body.error || ""),
-        mustEnrollTotp: /authenticator/i.test(body.error || "")
-      });
-      return;
-    }
-    document.getElementById("agents-out").textContent = res.status + "\n" + JSON.stringify(body, null, 2);
-  }
-
   async function boot() {
     if (!token()) { show("login"); return; }
     const { res, body } = await api("/api/auth/session");
@@ -386,10 +491,16 @@
   document.getElementById("enroll-start").addEventListener("click", enrollStart);
   document.getElementById("enroll-btn").addEventListener("click", enrollConfirm);
   document.getElementById("enroll-signout").addEventListener("click", (e) => { e.preventDefault(); logout(); });
-  document.getElementById("logout-btn").addEventListener("click", () => logout());
-  document.getElementById("agents-btn").addEventListener("click", probeAgents);
+  document.getElementById("logout-btn").addEventListener("click", () => { stopAgentsRefresh(); logout(); });
+  document.getElementById("agents-refresh-btn").addEventListener("click", () => loadAgents());
+  document.getElementById("agents-add-btn").addEventListener("click", addAgentPlaceholder);
+  document.getElementById("agents-empty-add-btn").addEventListener("click", addAgentPlaceholder);
   document.getElementById("nav-agents").addEventListener("click", (e) => { e.preventDefault(); showShell("agents"); });
   document.getElementById("nav-account").addEventListener("click", (e) => { e.preventDefault(); showShell("account"); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopAgentsRefresh();
+    else if (agentsViewVisible) startAgentsRefresh();
+  });
   document.getElementById("acct-pw-btn").addEventListener("click", accountChangePassword);
   document.getElementById("acct-add-btn").addEventListener("click", () => showAddPanel(true));
   document.getElementById("add-cancel-btn").addEventListener("click", () => showAddPanel(false));

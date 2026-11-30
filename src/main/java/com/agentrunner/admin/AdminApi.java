@@ -12,9 +12,11 @@ import java.util.Optional;
 /** Authenticated admin HTTP API routes under {@code /api/}. */
 final class AdminApi {
   private final AdminAuthStore auth;
+  private final FleetService fleet;
 
-  AdminApi(AdminAuthStore auth) {
+  AdminApi(AdminAuthStore auth, FleetService fleet) {
     this.auth = auth;
+    this.fleet = fleet;
   }
 
   boolean handle(HttpExchange exchange) throws IOException {
@@ -24,7 +26,7 @@ final class AdminApi {
     }
     String method = exchange.getRequestMethod();
     if ("OPTIONS".equalsIgnoreCase(method)) {
-      exchange.getResponseHeaders().add("Allow", "GET, POST, DELETE, HEAD, OPTIONS");
+      exchange.getResponseHeaders().add("Allow", "GET, POST, PATCH, DELETE, HEAD, OPTIONS");
       HttpIo.writeText(exchange, 204, "text/plain; charset=utf-8", "");
       return true;
     }
@@ -115,14 +117,68 @@ final class AdminApi {
     }
 
     if ("/api/agents".equals(path) && ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))) {
-      Map<String, Object> body = new LinkedHashMap<>();
-      body.put("agents", List.of());
-      HttpIo.writeJson(exchange, 200, body);
+      listAgents(exchange);
       return true;
+    }
+
+    if (path.startsWith("/api/agents/") && path.length() > "/api/agents/".length()) {
+      String rawName = path.substring("/api/agents/".length());
+      if (!rawName.contains("/") && "PATCH".equalsIgnoreCase(method)) {
+        String name;
+        try {
+          name = java.net.URLDecoder.decode(rawName, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+          HttpIo.writeJson(exchange, 400, Map.of("error", "Invalid agent name"));
+          return true;
+        }
+        patchAgent(exchange, name);
+        return true;
+      }
     }
 
     HttpIo.writeJson(exchange, 404, Map.of("error", "Not Found"));
     return true;
+  }
+
+  private void listAgents(HttpExchange exchange) throws IOException {
+    try {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("agents", fleet.listAgents());
+      HttpIo.writeJson(exchange, 200, body);
+    } catch (IOException e) {
+      HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to list agents: " + e.getMessage()));
+    }
+  }
+
+  private void patchAgent(HttpExchange exchange, String name) throws IOException {
+    JsonNode node = readJson(exchange);
+    if (node == null) {
+      return;
+    }
+    // Story 1.5: enabled-only fleet.edit. Refuse other fields.
+    var fields = node.fieldNames();
+    while (fields.hasNext()) {
+      String field = fields.next();
+      if (!"enabled".equals(field)) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "Unknown or unsupported field: " + field));
+        return;
+      }
+    }
+    JsonNode enabledNode = node.get("enabled");
+    if (enabledNode == null || !enabledNode.isBoolean()) {
+      HttpIo.writeJson(exchange, 400, Map.of("error", "enabled (boolean) required"));
+      return;
+    }
+    try {
+      Map<String, Object> body = fleet.setEnabled(name, enabledNode.asBoolean());
+      HttpIo.writeJson(exchange, 200, body);
+    } catch (IllegalArgumentException e) {
+      String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
+      int status = msg.startsWith("Agent not found") ? 404 : 400;
+      HttpIo.writeJson(exchange, status, Map.of("error", msg));
+    } catch (IOException e) {
+      HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to update agent: " + e.getMessage()));
+    }
   }
 
   private void login(HttpExchange exchange) throws IOException {

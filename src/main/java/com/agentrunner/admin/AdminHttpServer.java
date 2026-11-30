@@ -34,14 +34,17 @@ public final class AdminHttpServer implements AutoCloseable {
     this.api = api;
   }
 
-  public static AdminHttpServer start(String bindHost, int port, Path stateDir) throws IOException {
+  public static AdminHttpServer start(String bindHost, int port, Path stateDir, Path configDir)
+      throws IOException {
     Objects.requireNonNull(bindHost, "bindHost");
     Objects.requireNonNull(stateDir, "stateDir");
+    Objects.requireNonNull(configDir, "configDir");
     if (port < 0 || port > 65535) {
       throw new IllegalArgumentException("port out of range: " + port);
     }
     AdminAuthStore auth = new AdminAuthStore(stateDir);
-    AdminApi api = new AdminApi(auth);
+    FleetService fleet = new FleetService(configDir, stateDir);
+    AdminApi api = new AdminApi(auth, fleet);
     InetSocketAddress address = new InetSocketAddress(bindHost, port);
     HttpServer http = HttpServer.create(address, 0);
     AdminHttpServer wrapper = new AdminHttpServer(http, bindHost, port, api);
@@ -59,8 +62,10 @@ public final class AdminHttpServer implements AutoCloseable {
   }
 
   /** Test helper: start with an existing auth store wiring. */
-  static AdminHttpServer startForTests(String bindHost, int port, AdminAuthStore auth) throws IOException {
-    AdminApi api = new AdminApi(auth);
+  static AdminHttpServer startForTests(String bindHost, int port, AdminAuthStore auth, Path configDir)
+      throws IOException {
+    Path stateDir = auth.authFile().getParent();
+    AdminApi api = new AdminApi(auth, new FleetService(configDir, stateDir));
     InetSocketAddress address = new InetSocketAddress(bindHost, port);
     HttpServer http = HttpServer.create(address, 0);
     AdminHttpServer wrapper = new AdminHttpServer(http, bindHost, port, api);

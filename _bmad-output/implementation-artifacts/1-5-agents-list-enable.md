@@ -1,6 +1,6 @@
 # Story 1.5: Agents list + enable toggle
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -20,11 +20,11 @@ so that I can see fleet status and start/stop workers via config reconcile witho
 
 ## Tasks / Subtasks
 
-- [ ] Implement `fleet.list` service over `config/*.json` + `state/index.json` running join (AC: #1)
-- [ ] Implement partial `fleet.edit` for `enabled` (AC: #3)
-- [ ] HTTP routes + JWT gate (AC: #1, #5)
-- [ ] Agents table UI per FLEET-UI / mockup (AC: #2, #4, #6)
-- [ ] Tests (AC: #7)
+- [x] Implement `fleet.list` service over `config/*.json` + `state/index.json` running join (AC: #1)
+- [x] Implement partial `fleet.edit` for `enabled` (AC: #3)
+- [x] HTTP routes + JWT gate (AC: #1, #5)
+- [x] Agents table UI per FLEET-UI / mockup (AC: #2, #4, #6)
+- [x] Tests (AC: #7)
 
 ## Dev Notes
 
@@ -51,8 +51,33 @@ so that I can see fleet status and start/stop workers via config reconcile witho
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+None.
 
 ### Completion Notes List
 
+- `FleetService` lists `config/*.json` joined with `StateStore` (`running` when status is `running`); `hasApiKey` from non-empty config `api_key` only — never echoed
+- Partial `fleet.edit`: `PATCH /api/agents/{name}` with `{enabled}` only; atomic config rewrite; no process kills
+- `AdminHttpServer.start` now takes `configDir`; App passes both dirs
+- Agents UI: table + enable toggle, Refresh, 5s auto-refresh while Agents view visible, empty state + Add agent placeholder for 1.6
+- Tests: list shape, hasApiKey, PATCH enabled, 401 without JWT, TempDir config isolation
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/FleetService.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/java/com/agentrunner/admin/AdminHttpServer.java`
+- `src/main/java/com/agentrunner/App.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.js`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/FleetAgentsApiTest.java`
+- `src/test/java/com/agentrunner/admin/AdminAuthApiTest.java`
+- `src/test/java/com/agentrunner/admin/AdminHttpServerTest.java`
+- `src/test/java/com/agentrunner/admin/TotpGatesTest.java`
+- `src/test/java/com/agentrunner/admin/AccountTotpDevicesTest.java`
+- `_bmad-output/implementation-artifacts/1-5-agents-list-enable.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`

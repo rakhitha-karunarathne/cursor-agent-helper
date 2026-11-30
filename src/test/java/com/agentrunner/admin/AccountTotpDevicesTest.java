@@ -21,12 +21,13 @@ class AccountTotpDevicesTest {
   private final ObjectMapper mapper = new ObjectMapper();
 
   @TempDir Path stateDir;
+  @TempDir Path configDir;
 
   @Test
   void passwordChangeAnytimeRequiresCurrentPassword() throws Exception {
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       HttpResponse<String> missing = post(server, "/api/auth/password",
           "{\"newPassword\":\"password456\",\"confirmPassword\":\"password456\"}", token);
       assertEquals(400, missing.statusCode());
@@ -54,7 +55,7 @@ class AccountTotpDevicesTest {
 
   @Test
   void forcedPasswordGateStillWorksWithoutCurrentPassword() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       JsonNode login = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"admin\"}", null).body());
       String token = login.path("token").asText();
@@ -74,7 +75,7 @@ class AccountTotpDevicesTest {
     String primarySecret = primary.secret();
     store.confirmEnroll(Totp.generateCode(primarySecret, Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       String token = fullLogin(server, "password123", primarySecret);
 
       JsonNode listed = mapper.readTree(get(server, "/api/auth/totp/devices", token).body());
@@ -144,7 +145,7 @@ class AccountTotpDevicesTest {
     String secret = pending.secret();
     store.confirmEnroll(Totp.generateCode(secret, Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
       String token = fullLogin(server, "password123", secret);
       String body = get(server, "/api/auth/totp/devices", token).body();
       assertFalse(body.contains(secret));
