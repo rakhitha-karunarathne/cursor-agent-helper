@@ -14,6 +14,9 @@
   let agentsRefreshTimer = null;
   let agentsViewVisible = false;
   let highlightAgentName = null;
+  let editAgentName = null;
+  let editOriginalWork = null;
+  let deleteAgentTarget = null;
 
   function token() { return sessionStorage.getItem(TOKEN_KEY); }
   function setToken(v) { v ? sessionStorage.setItem(TOKEN_KEY, v) : sessionStorage.removeItem(TOKEN_KEY); }
@@ -213,8 +216,8 @@
         "<td class=\"path\"></td>" +
         "<td></td>" +
         "<td class=\"actions\">" +
-        "<button type=\"button\" disabled title=\"Coming soon\">Edit</button>" +
-        "<button type=\"button\" disabled title=\"Coming soon\">Delete</button>" +
+        "<button type=\"button\" class=\"edit-btn\">Edit</button>" +
+        "<button type=\"button\" class=\"delete-btn\">Delete</button>" +
         "<button type=\"button\" disabled title=\"Coming soon\">Logs</button>" +
         "</td>";
       tr.children[0].textContent = a.name || "";
@@ -233,6 +236,8 @@
       pathCell.textContent = truncatePath(path);
       pathCell.title = path;
       tr.children[4].textContent = a.hasApiKey ? "Yes" : "No";
+      tr.querySelector(".edit-btn").addEventListener("click", () => openEditAgent(a));
+      tr.querySelector(".delete-btn").addEventListener("click", () => openDeleteAgent(a));
       tbody.appendChild(tr);
     });
     if (highlightAgentName) {
@@ -268,6 +273,103 @@
       err("agents-err", "Could not update agent.");
     } finally {
       toggle.disabled = false;
+    }
+  }
+
+  function openEditAgent(agent) {
+    editAgentName = agent.name;
+    editOriginalWork = agent.workDirectory || "";
+    document.getElementById("edit-agent-name").value = agent.name || "";
+    document.getElementById("edit-agent-enabled").checked = !!agent.enabled;
+    document.getElementById("edit-agent-work").value = editOriginalWork;
+    document.getElementById("edit-agent-key").value = "";
+    err("edit-agent-err");
+    document.getElementById("edit-agent-modal").classList.remove("hidden");
+  }
+
+  function closeEditAgent() {
+    editAgentName = null;
+    editOriginalWork = null;
+    document.getElementById("edit-agent-key").value = "";
+    document.getElementById("edit-agent-modal").classList.add("hidden");
+  }
+
+  async function saveEditAgent() {
+    err("edit-agent-err");
+    if (!editAgentName) return;
+    const workDirectory = document.getElementById("edit-agent-work").value.trim();
+    const apiKey = document.getElementById("edit-agent-key").value;
+    const enabled = document.getElementById("edit-agent-enabled").checked;
+    const payload = { enabled, workDirectory };
+    if (apiKey) payload.apiKey = apiKey;
+    const btn = document.getElementById("edit-agent-save");
+    btn.disabled = true;
+    try {
+      const { res, body } = await api("/api/agents/" + encodeURIComponent(editAgentName), {
+        method: "PATCH",
+        body: JSON.stringify(payload)
+      });
+      if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+      if (!res.ok) {
+        err("edit-agent-err", body.error || "Could not update agent.");
+        return;
+      }
+      closeEditAgent();
+      toast("Agent updated.");
+      await loadAgents({ quiet: true });
+    } catch (e) {
+      err("edit-agent-err", "Could not update agent.");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function openDeleteAgent(agent) {
+    deleteAgentTarget = agent;
+    document.getElementById("delete-agent-lead").textContent =
+      "Remove “" + (agent.name || "") + "” from the fleet?";
+    const checkoutCb = document.getElementById("delete-agent-checkout");
+    const checkoutRow = document.getElementById("delete-checkout-row");
+    const canDelete = !!agent.canDeleteCheckout;
+    checkoutCb.checked = false;
+    checkoutCb.disabled = !canDelete;
+    checkoutRow.classList.toggle("disabled", !canDelete);
+    checkoutRow.title = canDelete ? "" : "Checkout delete only when work directory is under checkout/";
+    err("delete-agent-err");
+    document.getElementById("delete-agent-modal").classList.remove("hidden");
+  }
+
+  function closeDeleteAgent() {
+    deleteAgentTarget = null;
+    document.getElementById("delete-agent-checkout").checked = false;
+    document.getElementById("delete-agent-modal").classList.add("hidden");
+  }
+
+  async function confirmDeleteAgent() {
+    err("delete-agent-err");
+    if (!deleteAgentTarget) return;
+    const deleteCheckout = !!document.getElementById("delete-agent-checkout").checked
+      && !document.getElementById("delete-agent-checkout").disabled;
+    const name = deleteAgentTarget.name;
+    const btn = document.getElementById("delete-agent-confirm");
+    btn.disabled = true;
+    try {
+      const { res, body } = await api(
+        "/api/agents/" + encodeURIComponent(name) + "?deleteCheckout=" + (deleteCheckout ? "true" : "false"),
+        { method: "DELETE", body: "{}" }
+      );
+      if (res.status === 401) { logout("Session expired. Sign in again."); return; }
+      if (!res.ok) {
+        err("delete-agent-err", body.error || "Could not delete agent.");
+        return;
+      }
+      closeDeleteAgent();
+      toast("Agent “" + name + "” removed.");
+      await loadAgents({ quiet: true });
+    } catch (e) {
+      err("delete-agent-err", "Could not delete agent.");
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -582,5 +684,9 @@
   document.getElementById("add-confirm-btn").addEventListener("click", addDeviceConfirm);
   document.getElementById("remove-confirm-btn").addEventListener("click", confirmRemove);
   document.getElementById("remove-cancel-btn").addEventListener("click", closeRemove);
+  document.getElementById("edit-agent-save").addEventListener("click", saveEditAgent);
+  document.getElementById("edit-agent-cancel").addEventListener("click", closeEditAgent);
+  document.getElementById("delete-agent-confirm").addEventListener("click", confirmDeleteAgent);
+  document.getElementById("delete-agent-cancel").addEventListener("click", closeDeleteAgent);
   boot();
 })();

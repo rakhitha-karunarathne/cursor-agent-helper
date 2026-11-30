@@ -35,6 +35,7 @@ class FleetAgentsApiTest {
     try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
       assertEquals(401, get(server, "/api/agents", null).statusCode());
       assertEquals(401, patch(server, "/api/agents/demo", "{\"enabled\":false}", null).statusCode());
+      assertEquals(401, delete(server, "/api/agents/demo?deleteCheckout=false", null).statusCode());
       assertEquals(401, post(server, "/api/agents",
           "{\"name\":\"x\",\"gitUrl\":\"https://example.com/r.git\"}", null).statusCode());
     }
@@ -150,6 +151,120 @@ class FleetAgentsApiTest {
   }
 
   @Test
+  void patchAllowsFieldsRefusesRenameEmptyApiKeyUnchanged() throws Exception {
+    Files.writeString(configDir.resolve("gamma.json"), """
+        {
+          "work_directory": "D:/work/gamma",
+          "enabled": true,
+          "api_key": "keep-me-secret"
+        }
+        """);
+    String token = bootstrapClearedSession("password123");
+
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+      String patchJson = mapper.createObjectNode()
+          .put("enabled", false)
+          .put("workDirectory", "D:/work/gamma-moved")
+          .put("apiKey", "")
+          .toString();
+      HttpResponse<String> patched = patch(server, "/api/agents/gamma", patchJson, token);
+      assertEquals(200, patched.statusCode(), patched.body());
+      JsonNode body = mapper.readTree(patched.body());
+      assertEquals("gamma", body.path("name").asText());
+      assertEquals("D:/work/gamma-moved", body.path("workDirectory").asText());
+      assertFalse(body.path("enabled").asBoolean());
+      assertTrue(body.path("hasApiKey").asBoolean());
+      assertFalse(body.has("apiKey"));
+      assertFalse(body.has("api_key"));
+      assertFalse(patched.body().contains("keep-me-secret"));
+
+      String onDisk = Files.readString(configDir.resolve("gamma.json"));
+      assertTrue(onDisk.contains("keep-me-secret"));
+      assertTrue(onDisk.contains("gamma-moved"));
+
+      String snake = mapper.createObjectNode()
+          .put("work_directory", "D:/work/gamma-snake")
+          .put("api_key", "new-secret-key")
+          .toString();
+      HttpResponse<String> snakePatched = patch(server, "/api/agents/gamma", snake, token);
+      assertEquals(200, snakePatched.statusCode(), snakePatched.body());
+      JsonNode snakeBody = mapper.readTree(snakePatched.body());
+      assertEquals("D:/work/gamma-snake", snakeBody.path("workDirectory").asText());
+      assertTrue(snakeBody.path("hasApiKey").asBoolean());
+      assertFalse(snakePatched.body().contains("new-secret-key"));
+      assertFalse(snakePatched.body().contains("keep-me-secret"));
+      String afterKey = Files.readString(configDir.resolve("gamma.json"));
+      assertTrue(afterKey.contains("new-secret-key"));
+      assertFalse(afterKey.contains("keep-me-secret"));
+
+      HttpResponse<String> rename = patch(server, "/api/agents/gamma",
+          "{\"name\":\"renamed\",\"enabled\":true}", token);
+      assertEquals(400, rename.statusCode(), rename.body());
+      assertTrue(rename.body().toLowerCase().contains("rename"));
+
+      HttpResponse<String> unknown = patch(server, "/api/agents/gamma",
+          "{\"gitUrl\":\"https://example.com/x.git\"}", token);
+      assertEquals(400, unknown.statusCode(), unknown.body());
+      assertTrue(unknown.body().toLowerCase().contains("unknown")
+          || unknown.body().toLowerCase().contains("unsupported"));
+    }
+  }
+
+  @Test
+  void deleteRemovesConfigSandboxRefusesOutsideCheckout() throws Exception {
+    Path inside = checkoutDir.resolve("boxed");
+    Files.createDirectories(inside);
+    Files.writeString(inside.resolve("marker.txt"), "keep-or-delete\n");
+    Files.writeString(configDir.resolve("boxed.json"), """
+        {
+          "work_directory": "%s",
+          "enabled": true,
+          "api_key": "boxed-secret"
+        }
+        """.formatted(inside.toAbsolutePath().toString().replace('\\', '/')));
+
+    Path outside = gitFixtureRoot.resolve("outside-work");
+    Files.createDirectories(outside);
+    Files.writeString(outside.resolve("stay.txt"), "must-remain\n");
+    Files.writeString(configDir.resolve("loose.json"), """
+        {
+          "work_directory": "%s",
+          "enabled": true
+        }
+        """.formatted(outside.toAbsolutePath().toString().replace('\\', '/')));
+
+    String token = bootstrapClearedSession("password123");
+
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+      HttpResponse<String> refuse = delete(server, "/api/agents/loose?deleteCheckout=true", token);
+      assertEquals(400, refuse.statusCode(), refuse.body());
+      assertTrue(refuse.body().toLowerCase().contains("checkout")
+          || refuse.body().toLowerCase().contains("refuse"));
+      assertTrue(Files.isRegularFile(configDir.resolve("loose.json")));
+      assertTrue(Files.isRegularFile(outside.resolve("stay.txt")));
+
+      HttpResponse<String> dropLoose = delete(server, "/api/agents/loose?deleteCheckout=false", token);
+      assertEquals(200, dropLoose.statusCode(), dropLoose.body());
+      JsonNode looseBody = mapper.readTree(dropLoose.body());
+      assertEquals("loose", looseBody.path("name").asText());
+      assertTrue(looseBody.path("configRemoved").asBoolean());
+      assertFalse(looseBody.path("checkoutDeleted").asBoolean());
+      assertFalse(Files.exists(configDir.resolve("loose.json")));
+      assertTrue(Files.isRegularFile(outside.resolve("stay.txt")));
+
+      HttpResponse<String> dropBoxed = delete(server, "/api/agents/boxed?deleteCheckout=true", token);
+      assertEquals(200, dropBoxed.statusCode(), dropBoxed.body());
+      JsonNode boxedBody = mapper.readTree(dropBoxed.body());
+      assertTrue(boxedBody.path("configRemoved").asBoolean());
+      assertTrue(boxedBody.path("checkoutDeleted").asBoolean());
+      assertFalse(boxedBody.has("apiKey"));
+      assertFalse(dropBoxed.body().contains("boxed-secret"));
+      assertFalse(Files.exists(configDir.resolve("boxed.json")));
+      assertFalse(Files.exists(inside));
+    }
+  }
+
+  @Test
   void createAgentRejectsDuplicateAndInvalidName() throws Exception {
     Path remote = initLocalGitRepo(gitFixtureRoot.resolve("remote-dup"));
     String token = bootstrapClearedSession("password123");
@@ -252,6 +367,17 @@ class FleetAgentsApiTest {
         .timeout(Duration.ofSeconds(60))
         .header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString(json));
+    if (bearer != null) {
+      b.header("Authorization", "Bearer " + bearer);
+    }
+    return client.send(b.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> delete(AdminHttpServer server, String path, String bearer) throws Exception {
+    HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(trimSlash(server.baseUrl()) + path))
+        .timeout(Duration.ofSeconds(5))
+        .header("Content-Type", "application/json")
+        .method("DELETE", HttpRequest.BodyPublishers.ofString("{}"));
     if (bearer != null) {
       b.header("Authorization", "Bearer " + bearer);
     }

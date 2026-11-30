@@ -129,7 +129,8 @@ final class AdminApi {
 
     if (path.startsWith("/api/agents/") && path.length() > "/api/agents/".length()) {
       String rawName = path.substring("/api/agents/".length());
-      if (!rawName.contains("/") && "PATCH".equalsIgnoreCase(method)) {
+      if (!rawName.contains("/")
+          && ("PATCH".equalsIgnoreCase(method) || "DELETE".equalsIgnoreCase(method))) {
         String name;
         try {
           name = java.net.URLDecoder.decode(rawName, java.nio.charset.StandardCharsets.UTF_8);
@@ -137,7 +138,11 @@ final class AdminApi {
           HttpIo.writeJson(exchange, 400, Map.of("error", "Invalid agent name"));
           return true;
         }
-        patchAgent(exchange, name);
+        if ("PATCH".equalsIgnoreCase(method)) {
+          patchAgent(exchange, name);
+        } else {
+          deleteAgent(exchange, name);
+        }
         return true;
       }
     }
@@ -200,22 +205,52 @@ final class AdminApi {
     if (node == null) {
       return;
     }
-    // Story 1.5: enabled-only fleet.edit. Refuse other fields.
     var fields = node.fieldNames();
     while (fields.hasNext()) {
       String field = fields.next();
-      if (!"enabled".equals(field)) {
+      if ("name".equals(field)) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "Rename not allowed; delete and create instead"));
+        return;
+      }
+      if (!"enabled".equals(field)
+          && !"workDirectory".equals(field)
+          && !"work_directory".equals(field)
+          && !"apiKey".equals(field)
+          && !"api_key".equals(field)) {
         HttpIo.writeJson(exchange, 400, Map.of("error", "Unknown or unsupported field: " + field));
         return;
       }
     }
-    JsonNode enabledNode = node.get("enabled");
-    if (enabledNode == null || !enabledNode.isBoolean()) {
-      HttpIo.writeJson(exchange, 400, Map.of("error", "enabled (boolean) required"));
-      return;
+
+    Boolean enabled = null;
+    if (node.has("enabled") && !node.get("enabled").isNull()) {
+      if (!node.get("enabled").isBoolean()) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "enabled must be a boolean"));
+        return;
+      }
+      enabled = node.get("enabled").asBoolean();
     }
+
+    String workDirectory = null;
+    if (node.has("workDirectory") && !node.get("workDirectory").isNull()) {
+      workDirectory = node.get("workDirectory").asText();
+    } else if (node.has("work_directory") && !node.get("work_directory").isNull()) {
+      workDirectory = node.get("work_directory").asText();
+    }
+
+    // Present-but-blank apiKey means leave unchanged; pass "" so service keeps existing.
+    String apiKey = null;
+    if (node.has("apiKey") || node.has("api_key")) {
+      JsonNode keyNode = node.has("apiKey") ? node.get("apiKey") : node.get("api_key");
+      if (keyNode == null || keyNode.isNull()) {
+        apiKey = "";
+      } else {
+        apiKey = keyNode.asText("");
+      }
+    }
+
     try {
-      Map<String, Object> body = fleet.setEnabled(name, enabledNode.asBoolean());
+      Map<String, Object> body = fleet.editAgent(name, enabled, workDirectory, apiKey);
       HttpIo.writeJson(exchange, 200, body);
     } catch (IllegalArgumentException e) {
       String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
@@ -223,6 +258,31 @@ final class AdminApi {
       HttpIo.writeJson(exchange, status, Map.of("error", msg));
     } catch (IOException e) {
       HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to update agent: " + e.getMessage()));
+    }
+  }
+
+  private void deleteAgent(HttpExchange exchange, String name) throws IOException {
+    boolean deleteCheckout = false;
+    String query = exchange.getRequestURI().getQuery();
+    if (query != null && !query.isBlank()) {
+      for (String part : query.split("&")) {
+        int eq = part.indexOf('=');
+        String key = eq >= 0 ? part.substring(0, eq) : part;
+        String value = eq >= 0 ? part.substring(eq + 1) : "";
+        if ("deleteCheckout".equals(key)) {
+          deleteCheckout = "true".equalsIgnoreCase(value) || "1".equals(value);
+        }
+      }
+    }
+    try {
+      Map<String, Object> body = fleet.deleteAgent(name, deleteCheckout);
+      HttpIo.writeJson(exchange, 200, body);
+    } catch (IllegalArgumentException e) {
+      String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
+      int status = msg.startsWith("Agent not found") ? 404 : 400;
+      HttpIo.writeJson(exchange, status, Map.of("error", msg));
+    } catch (IOException e) {
+      HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to delete agent: " + e.getMessage()));
     }
   }
 
