@@ -1,6 +1,6 @@
 # Story 1.9: Console Docker smoke + USAGE
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -18,10 +18,10 @@ so that fleet/admin changes are verified on Linux containers—not Windows-only 
 
 ## Tasks / Subtasks
 
-- [ ] Update `docs/USAGE.md` § fleet admin with runbook (AC: #1, #3–5)
-- [ ] Expose port in `docker/docker-compose.yml` (or document overlay) (AC: #4)
-- [ ] Extend Linux smoke / note manual console checklist in USAGE (AC: #2)
-- [ ] Cross-link FLEET-UI verification section (AC: #1)
+- [x] Update `docs/USAGE.md` § fleet admin with runbook (AC: #1, #3–5)
+- [x] Expose port in `docker/docker-compose.yml` (or document overlay) (AC: #4)
+- [x] Extend Linux smoke / note manual console checklist in USAGE (AC: #2)
+- [x] Cross-link FLEET-UI verification section (AC: #1)
 
 ## Dev Notes
 
@@ -44,8 +44,22 @@ so that fleet/admin changes are verified on Linux containers—not Windows-only 
 
 ### Agent Model Used
 
+Composer (bmad-build oneshot)
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- Expanded USAGE §11 with bind/flags/env, bootstrap (username admin + must-change-password), auth path, secrets warning, ephemeral vs persist, console smoke checklist + optional curl 200.
+- Compose publishes `7400:7400` and sets `ADMIN_BIND=0.0.0.0`; documented localhost preference for host/tunnels.
+- FLEET-UI § Verification and README ops pointers updated; no flaky automated admin smoke added.
+- Sprint: 1-9 done; epic-1 done (retrospective remains backlog).
+
 ### File List
+
+- docs/USAGE.md
+- docs/FLEET-UI.md
+- docker/docker-compose.yml
+- README.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/implementation-artifacts/1-9-console-docker-usage.md

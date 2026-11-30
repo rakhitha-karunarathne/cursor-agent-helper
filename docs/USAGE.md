@@ -52,6 +52,8 @@ java -jar runtime/executable/agent-runner.jar \
 | `--agent-command` | `agent` | Cursor CLI binary/script name |
 | `--health-check-seconds` | `10` | Dead PID reap + log rotation interval |
 | `--interactive` | off | Read stdin for `exit` |
+| `--admin-http` / `--no-admin-http` | on | Enable/disable fleet admin console (see §11) |
+| `--admin-bind` / `--admin-port` | `127.0.0.1` / `7400` | Console listen address (see §11) |
 
 ## 3. Windows service (NSSM)
 
@@ -198,10 +200,12 @@ Builds `cursor-agent-helper-test:local` and runs `mvn test` with `RUN_LINUX_SMOK
 ```bash
 docker compose -f docker/docker-compose.yml up --build -d
 docker compose -f docker/docker-compose.yml logs -f
+# Admin console (published 7400:7400; ADMIN_BIND=0.0.0.0 inside the container):
+#   http://127.0.0.1:7400/  — see §11 for login gates and auth persistence
 docker compose -f docker/docker-compose.yml down
 ```
 
-Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only when you need host-mounted `runtime/` dirs.
+Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only when you need host-mounted `runtime/` dirs (also keeps `admin-auth.json` across recreate — see §11).
 
 ## 7. Worker configuration
 
@@ -275,6 +279,42 @@ Log rotation: active logs at **10 MB**; rotated `*.old.log` older than **30 days
 
 Workers are managed via the authenticated admin UI/HTTP API over JSON configs and checkouts — [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md), [FLEET-UI.md](./FLEET-UI.md). No Ask admin agent; no fleet-manager meta-agent. The helper still only reacts to `config/*.json` changes (no process kills from the admin path).
 
+### Bind, flags, and env
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| Bind address | `127.0.0.1` | `--admin-bind` or `ADMIN_BIND` |
+| Port | `7400` | `--admin-port` or `ADMIN_PORT` (`0` = ephemeral) |
+| HTTP enabled | on | `--admin-http` / `ADMIN_HTTP=1` (default); `--no-admin-http` / `ADMIN_HTTP=0` disables |
+
+On a host machine (or the end of a tunnel), keep the default **localhost** bind so the console is not exposed on other interfaces. Compose sets `ADMIN_BIND=0.0.0.0` **inside the container** so the published `7400:7400` mapping is reachable from the host; still open the UI at `http://127.0.0.1:7400/`.
+
+### Bootstrap credentials and auth file
+
+- Auth lives at `<stateDir>/admin-auth.json` (after `mvn package`, typically `runtime/state/admin-auth.json`).
+- On first start with no auth file, the process bootstraps username **`admin`** with a default password and sets **must change password**. Change that password on first login, then complete TOTP enroll/verify — both gates must clear before Agents is available. Do not treat the bootstrap password as a long-lived secret.
+- Gate pages and auth flow: [FLEET-UI.md](./FLEET-UI.md) (Screens / auth map).
+
+**Do not commit** `admin-auth.json`, worker `api_key` values, `docker/.env`, or other secrets. Auth and secrets belong under gitignored runtime state / local env only.
+
+### Docker: ephemeral auth and persist overlay
+
+Default Compose runtime dirs are **inside the container** (ADR-018). Recreating the container **loses** `admin-auth.json` unless you use the persist overlay:
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d
+```
+
+That bind-mounts host `runtime/state` (and config/checkout), so console auth survives recreate.
+
+### Console smoke checklist
+
+1. `docker compose -f docker/docker-compose.yml up --build -d` (or with persist overlay if you need durable auth).
+2. Open `http://127.0.0.1:7400/` — complete login gates (change default password, enroll/verify TOTP as required).
+3. Reach **Agents** and exercise the flows you changed; screen/API expectations are in [FLEET-UI.md](./FLEET-UI.md) (Screens / auth map). Completion gate for fleet/admin work: [FLEET-UI.md](./FLEET-UI.md) § Verification.
+4. Fleet/admin code changes still require `bash scripts/test-linux.sh` on local Docker (see §6) — host Windows `mvn test` alone is not enough.
+5. Optional lightweight check: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7400/` should return `200` once the container is up (UI shell only; not a substitute for login/Agents smoke).
+
 ## 12. Troubleshooting
 
 | Symptom | Check |
@@ -285,6 +325,8 @@ Workers are managed via the authenticated admin UI/HTTP API over JSON configs an
 | `WorkerDaemonAlreadyRunningError` | Unique `state/<name>/data`; stale `worker.lock` cleared on start |
 | Service won’t stop agents | Prefer `stop.cmd` / `stop.sh`; wait for graceful window |
 | Linux smoke fails locally | Use `scripts/test-linux.sh` (needs Docker) |
+| Console unreachable in Compose | Confirm port `7400` published; container uses `ADMIN_BIND=0.0.0.0` (see §11) |
+| Login resets after Compose recreate | Ephemeral state (ADR-018); use persist overlay or expect re-bootstrap |
 
 ## 13. Upgrade
 
@@ -298,4 +340,6 @@ Workers are managed via the authenticated admin UI/HTTP API over JSON configs an
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
 - [DECISIONS.md](./DECISIONS.md)
 - [DESIGN.md](./DESIGN.md)
+- [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)
+- [FLEET-UI.md](./FLEET-UI.md)
 - [FLEET-MANAGER.md](./FLEET-MANAGER.md)

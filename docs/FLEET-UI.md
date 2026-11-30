@@ -152,7 +152,12 @@ Modal: “Remove **{name}** from the fleet?”
 
 ## Verification
 
-Before considering admin UI/API work complete: run `bash scripts/test-linux.sh` on local Docker, and smoke the console via `docker compose -f docker/docker-compose.yml up --build` (ephemeral runtime unless persist overlay is intentional). See [USAGE.md](./USAGE.md) §6.
+Before considering admin UI/API work complete:
+
+1. Run `bash scripts/test-linux.sh` on local Docker (required for fleet/admin — host Windows `mvn test` alone is not enough).
+2. Smoke the console via `docker compose -f docker/docker-compose.yml up --build` (admin port `7400` published; ephemeral runtime unless persist overlay is intentional — recreating the container re-bootstraps auth).
+
+Operator runbook (bind/port, `ADMIN_*`, bootstrap login, persist overlay, checklist): [USAGE.md](./USAGE.md) §11 Fleet admin (UI). Compose bring-up also covered in [USAGE.md](./USAGE.md) §6.
 
 ## Out of scope (this contract)
 

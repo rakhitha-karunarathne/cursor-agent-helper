@@ -3,7 +3,7 @@
 last_updated: 2026-11-30
 
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-admin-http-shell: done
   1-2-password-login-jwt: done
   1-3-totp-gates: done
@@ -12,7 +12,7 @@ development_status:
   1-6-add-agent: done
   1-7-edit-delete-agent: done
   1-8-agent-logs: done
-  1-9-console-docker-usage: ready-for-dev
+  1-9-console-docker-usage: done
   epic-1-retrospective: backlog
 
   epic-2: backlog

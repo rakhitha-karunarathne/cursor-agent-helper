@@ -10,4 +10,9 @@ services:
     environment:
       AGENT_COMMAND: mock-agent
       CURSOR_AGENT_HELPER_API_KEY: ${CURSOR_AGENT_HELPER_API_KEY:-}
+      # Container must listen on all interfaces so the published port is reachable from the host.
+      # On a bare host (or tunnel endpoint), prefer ADMIN_BIND=127.0.0.1 (the process default).
+      ADMIN_BIND: "0.0.0.0"
+    ports:
+      - "7400:7400"
     restart: unless-stopped
