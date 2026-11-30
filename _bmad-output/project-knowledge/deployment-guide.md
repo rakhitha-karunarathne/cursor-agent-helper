@@ -26,7 +26,7 @@ Run elevated (Administrator).
 | AppRotateFiles | `0` (Java rotates) |
 | AppStopMethodConsole/Window | 15000 ms |
 | AppKillProcessTree | `0` (Java stops agents) |
-| AppEnvironmentExtra | `PATH=<cursor-agent>;%PATH%` |
+| AppEnvironmentExtra | `PATH=<cursor-agent>;C:\Program Files\Git\cmd;%PATH%` |
 
 ## Account
 
