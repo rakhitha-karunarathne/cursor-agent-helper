@@ -1,6 +1,6 @@
 # Story 1.6: Add agent (`fleet.create`)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -20,10 +20,10 @@ so that the helper clones into `checkout/<name>` and writes `config/<name>.json`
 
 ## Tasks / Subtasks
 
-- [ ] Implement `fleet.create` file/git steps (AC: #1–3, #6)
-- [ ] `POST /api/agents` (AC: #1, #6)
-- [ ] Add agent UI + navigation from toolbar (AC: #4–5)
-- [ ] Tests with local git fixture (AC: #7)
+- [x] Implement `fleet.create` file/git steps (AC: #1–3, #6)
+- [x] `POST /api/agents` (AC: #1, #6)
+- [x] Add agent UI + navigation from toolbar (AC: #4–5)
+- [x] Tests with local git fixture (AC: #7)
 
 ## Dev Notes
 
@@ -48,8 +48,29 @@ so that the helper clones into `checkout/<name>` and writes `config/<name>.json`
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+None.
 
 ### Completion Notes List
 
+- `FleetService.createAgent`: validate name, reject duplicate config, clone/fetch under `checkout/<name>`, write config only after successful git (partial clone cleaned up; no misleading enabled config)
+- `checkoutDir` passed from App (`configDir` parent sibling `checkout`) through `AdminHttpServer` into `FleetService`
+- `POST /api/agents` → 201 `{ name, workDirectory, enabled, note }`; never echoes api key; 409 duplicate; 400 invalid name
+- Add agent UI form matching mockup: Cloning… busy state, Cancel → Agents, highlight new row
+- Tests: local git fixture happy path, duplicate name, invalid name, JWT required on POST
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/FleetService.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/java/com/agentrunner/admin/AdminHttpServer.java`
+- `src/main/java/com/agentrunner/App.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.js`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/FleetAgentsApiTest.java`
+- `_bmad-output/implementation-artifacts/1-6-add-agent.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`

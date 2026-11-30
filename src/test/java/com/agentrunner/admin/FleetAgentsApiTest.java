@@ -10,10 +10,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,12 +27,16 @@ class FleetAgentsApiTest {
 
   @TempDir Path stateDir;
   @TempDir Path configDir;
+  @TempDir Path checkoutDir;
+  @TempDir Path gitFixtureRoot;
 
   @Test
   void agentsRequireJwt() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
       assertEquals(401, get(server, "/api/agents", null).statusCode());
       assertEquals(401, patch(server, "/api/agents/demo", "{\"enabled\":false}", null).statusCode());
+      assertEquals(401, post(server, "/api/agents",
+          "{\"name\":\"x\",\"gitUrl\":\"https://example.com/r.git\"}", null).statusCode());
     }
   }
 
@@ -66,7 +74,7 @@ class FleetAgentsApiTest {
 
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
       HttpResponse<String> list = get(server, "/api/agents", token);
       assertEquals(200, list.statusCode());
       JsonNode body = mapper.readTree(list.body());
@@ -106,6 +114,99 @@ class FleetAgentsApiTest {
     }
   }
 
+  @Test
+  void createAgentClonesWritesConfigNeverEchoesApiKey() throws Exception {
+    Path remote = initLocalGitRepo(gitFixtureRoot.resolve("remote-src"));
+    String token = bootstrapClearedSession("password123");
+    String gitUrl = remote.toAbsolutePath().toString().replace('\\', '/');
+
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+      String bodyJson = mapper.createObjectNode()
+          .put("name", "acme-api")
+          .put("gitUrl", gitUrl)
+          .put("enabled", true)
+          .put("apiKey", "secret-create-key")
+          .toString();
+      HttpResponse<String> created = post(server, "/api/agents", bodyJson, token);
+      assertEquals(201, created.statusCode(), created.body());
+      JsonNode body = mapper.readTree(created.body());
+      assertEquals("acme-api", body.path("name").asText());
+      assertTrue(body.path("enabled").asBoolean());
+      assertTrue(body.path("workDirectory").asText().replace('\\', '/')
+          .endsWith("/checkout/acme-api")
+          || body.path("workDirectory").asText().replace('\\', '/').endsWith("/acme-api"));
+      assertFalse(body.has("apiKey"));
+      assertFalse(body.has("api_key"));
+      assertFalse(created.body().contains("secret-create-key"));
+
+      Path checkout = checkoutDir.resolve("acme-api");
+      assertTrue(Files.isDirectory(checkout.resolve(".git")) || Files.isDirectory(checkout));
+      assertTrue(Files.isRegularFile(checkout.resolve("README.md")));
+
+      String onDisk = Files.readString(configDir.resolve("acme-api.json"));
+      assertTrue(onDisk.contains("secret-create-key"));
+      assertTrue(onDisk.contains("\"enabled\"") && onDisk.contains("true"));
+    }
+  }
+
+  @Test
+  void createAgentRejectsDuplicateAndInvalidName() throws Exception {
+    Path remote = initLocalGitRepo(gitFixtureRoot.resolve("remote-dup"));
+    String token = bootstrapClearedSession("password123");
+    String gitUrl = remote.toAbsolutePath().toString().replace('\\', '/');
+
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+      String ok = mapper.createObjectNode()
+          .put("name", "worker-one")
+          .put("gitUrl", gitUrl)
+          .toString();
+      assertEquals(201, post(server, "/api/agents", ok, token).statusCode());
+
+      HttpResponse<String> dup = post(server, "/api/agents", ok, token);
+      assertEquals(409, dup.statusCode(), dup.body());
+      assertTrue(dup.body().contains("already exists"));
+
+      String badName = mapper.createObjectNode()
+          .put("name", "bad name!")
+          .put("gitUrl", gitUrl)
+          .toString();
+      HttpResponse<String> invalid = post(server, "/api/agents", badName, token);
+      assertEquals(400, invalid.statusCode(), invalid.body());
+      assertTrue(invalid.body().toLowerCase().contains("invalid"));
+      assertFalse(Files.exists(configDir.resolve("bad name!.json")));
+    }
+  }
+
+  private static Path initLocalGitRepo(Path dir) throws Exception {
+    Files.createDirectories(dir);
+    run(dir, "git", "init");
+    run(dir, "git", "config", "user.email", "test@example.com");
+    run(dir, "git", "config", "user.name", "Test");
+    Files.writeString(dir.resolve("README.md"), "fixture\n");
+    run(dir, "git", "add", "README.md");
+    run(dir, "git", "commit", "-m", "init");
+    return dir;
+  }
+
+  private static void run(Path cwd, String... command) throws Exception {
+    List<String> cmd = new ArrayList<>();
+    for (String c : command) {
+      cmd.add(c);
+    }
+    ProcessBuilder pb = new ProcessBuilder(cmd);
+    pb.directory(cwd.toFile());
+    pb.redirectErrorStream(true);
+    Process p = pb.start();
+    String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    if (!p.waitFor(30, TimeUnit.SECONDS)) {
+      p.destroyForcibly();
+      throw new IllegalStateException("timed out: " + String.join(" ", cmd));
+    }
+    if (p.exitValue() != 0) {
+      throw new IllegalStateException(String.join(" ", cmd) + " failed: " + out);
+    }
+  }
+
   private String bootstrapClearedSession(String password) throws Exception {
     AdminAuthStore store = new AdminAuthStore(stateDir);
     store.changePassword(password.toCharArray());
@@ -139,6 +240,18 @@ class FleetAgentsApiTest {
         .timeout(Duration.ofSeconds(2))
         .header("Content-Type", "application/json")
         .method("PATCH", HttpRequest.BodyPublishers.ofString(json));
+    if (bearer != null) {
+      b.header("Authorization", "Bearer " + bearer);
+    }
+    return client.send(b.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> post(AdminHttpServer server, String path, String json, String bearer)
+      throws Exception {
+    HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(trimSlash(server.baseUrl()) + path))
+        .timeout(Duration.ofSeconds(60))
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(json));
     if (bearer != null) {
       b.header("Authorization", "Bearer " + bearer);
     }

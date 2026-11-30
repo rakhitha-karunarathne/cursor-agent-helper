@@ -72,11 +72,16 @@ public final class App {
       return null;
     }
     try {
+      Path configDir = parsed.configDir().toAbsolutePath().normalize();
+      Path checkoutDir = configDir.getParent() == null
+          ? configDir.resolveSibling("checkout")
+          : configDir.getParent().resolve("checkout");
       return AdminHttpServer.start(
           parsed.adminBind(),
           parsed.adminPort(),
           parsed.stateDir().toAbsolutePath().normalize(),
-          parsed.configDir().toAbsolutePath().normalize());
+          configDir,
+          checkoutDir);
     } catch (Exception e) {
       LOG.log(Level.SEVERE,
           "Admin HTTP failed to bind on " + parsed.adminBind() + ":" + parsed.adminPort()

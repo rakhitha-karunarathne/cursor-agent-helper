@@ -116,9 +116,15 @@ final class AdminApi {
       }
     }
 
-    if ("/api/agents".equals(path) && ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))) {
-      listAgents(exchange);
-      return true;
+    if ("/api/agents".equals(path)) {
+      if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)) {
+        listAgents(exchange);
+        return true;
+      }
+      if ("POST".equalsIgnoreCase(method)) {
+        createAgent(exchange);
+        return true;
+      }
     }
 
     if (path.startsWith("/api/agents/") && path.length() > "/api/agents/".length()) {
@@ -147,6 +153,45 @@ final class AdminApi {
       HttpIo.writeJson(exchange, 200, body);
     } catch (IOException e) {
       HttpIo.writeJson(exchange, 500, Map.of("error", "Failed to list agents: " + e.getMessage()));
+    }
+  }
+
+  private void createAgent(HttpExchange exchange) throws IOException {
+    JsonNode node = readJson(exchange);
+    if (node == null) {
+      return;
+    }
+    String name = text(node, "name");
+    String gitUrl = text(node, "gitUrl");
+    String branch = text(node, "branch");
+    String apiKey = text(node, "apiKey");
+    Boolean enabled = null;
+    if (node.has("enabled") && !node.get("enabled").isNull()) {
+      if (!node.get("enabled").isBoolean()) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "enabled must be a boolean"));
+        return;
+      }
+      enabled = node.get("enabled").asBoolean();
+    }
+    if (name == null) {
+      HttpIo.writeJson(exchange, 400, Map.of("error", "name is required"));
+      return;
+    }
+    if (gitUrl == null) {
+      HttpIo.writeJson(exchange, 400, Map.of("error", "gitUrl is required"));
+      return;
+    }
+    try {
+      Map<String, Object> body = fleet.createAgent(name, gitUrl, branch, enabled, apiKey);
+      HttpIo.writeJson(exchange, 201, body);
+    } catch (IllegalArgumentException e) {
+      String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
+      int status = msg.startsWith("Agent already exists") ? 409 : 400;
+      HttpIo.writeJson(exchange, status, Map.of("error", msg));
+    } catch (IOException e) {
+      HttpIo.writeJson(exchange, 500, Map.of("error", e.getMessage() == null
+          ? "Failed to create agent"
+          : e.getMessage()));
     }
   }
 
