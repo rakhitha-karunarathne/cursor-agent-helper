@@ -47,8 +47,8 @@ Workers are started with `--worker-dir` on real git checkouts and Git on PATH so
 ### Human-readable state and rotating logs
 Inspect `runtime/state/index.json` for running PIDs and paths. Per-worker stdout/stderr logs rotate at 10 MB and old rotated files are cleaned up after 30 days.
 
-### Fleet admin (web UI — planned)
-Operators manage workers through an authenticated admin UI/API over the same JSON configs and checkouts (no database, no meta-agent). See `docs/FLEET-WORKFLOWS.md` and `docs/FLEET-UI.md`.
+### Fleet admin (web UI)
+Operators manage workers through an authenticated admin UI/API over the same JSON configs and checkouts (no database, no meta-agent). Default console: `http://127.0.0.1:7400/` (Compose publishes `7400`). Runbook: [docs/USAGE.md](docs/USAGE.md) §11; contracts: [docs/FLEET-WORKFLOWS.md](docs/FLEET-WORKFLOWS.md), [docs/FLEET-UI.md](docs/FLEET-UI.md).
 
 ### Maven publish into a clear runtime layout
 `mvn package` builds a shaded JAR and copies Windows `.cmd`, Linux `.sh`, and the systemd unit into `runtime/service/`.
@@ -122,7 +122,7 @@ mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-By default `config` / `state` / `checkout` stay **inside** the container (lost on remove). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/` dirs. Default image uses a **mock** `agent` for demos/tests.
+By default `config` / `state` / `checkout` stay **inside** the container (lost on remove — including admin auth). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/` dirs. Compose publishes the admin console on host port **7400** (`ADMIN_BIND=0.0.0.0` in-container). Default image uses a **mock** `agent` for demos/tests.
 
 For real GitHub work (`git` + `gh` with HTTPS token, optional SSH), copy `docker/.env.example` → `docker/.env` and:
 
