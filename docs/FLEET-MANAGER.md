@@ -1,31 +1,14 @@
-# Fleet Manager Contract
+# Fleet manager (retired)
 
 **Last updated:** 2026-11-30  
-**Skill:** `runtime/.agents/skills/fleet-manager/SKILL.md`  
-**Worker config:** `runtime/config/fleet-manager.json` (version-controlled; other `config/*.json` are not)
+**Status:** Retired — out of product scope
 
-## Role
+The Cursor **fleet-manager** My Machines worker (config `runtime/config/fleet-manager.json`, skill `runtime/.agents/skills/fleet-manager/`) is **no longer part of the product**.
 
-The fleet-manager worker’s `work_directory` is **`runtime/`**. It manages sibling workers by editing files that Cursor Agent Helper watches. It does **not** start/stop OS processes itself.
+- **Agents in the fleet are workers only** (repo / work-directory workers).
+- **All fleet admin is the web UI + HTTP API** — [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md), [FLEET-UI.md](./FLEET-UI.md).
+- Do not add Ask/prompt admin, and do not revive a meta-agent for fleet ops.
 
-## Allowed operations
+Operators who still have a local `fleet-manager` config should disable and delete it via the admin UI (or remove `runtime/config/fleet-manager.json` and stop that worker) so only real workers remain.
 
-| Operation | How |
-|-----------|-----|
-| Add agent for a repo | `git clone` → `checkout/<name>/`; write `config/<name>.json` with `enabled: true` |
-| Enable / start | Set `enabled: true` |
-| Disable / stop | Set `enabled: false` |
-| Delete agent | Disable then delete `config/<name>.json` |
-| Delete local repo | Only after agent removed/disabled, and only if `work_directory` is under `checkout/` |
-
-## Hard rules
-
-1. Paths stay inside the runtime layout described in the skill and [ARCHITECTURE.md](./ARCHITECTURE.md).
-2. Never kill OS processes for fleet control (no `taskkill`, `kill`, etc.).
-3. Never delete checkouts whose `work_directory` is outside `checkout/`.
-4. Do not disable/delete `fleet-manager` unless the user explicitly requests ending fleet management.
-5. Do not commit secrets in worker configs. Only `fleet-manager.json` is tracked under `runtime/config/`; leave `api_key` empty there and use env vars.
-
-## Coupling
-
-Fleet-manager is useless unless the helper is installed and running — config writes are the only signal path to process lifecycle.
+Historical ADR: [ADR-009](./DECISIONS.md) (superseded by ADR-015).

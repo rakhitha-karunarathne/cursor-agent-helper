@@ -1,6 +1,55 @@
 {
   "version": 2,
   "skills": {
+    "bmad": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad/SKILL.md",
+      "computedHash": "bb6a746eb5628503a9b11346a4dca910fb6f618e1266c50b13c2118476260786"
+    },
+    "bmad-agent-architect": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-architect/SKILL.md",
+      "computedHash": "77f3104b7cd2c639c9f19d8579caf4b81a30e8982bc79bc00c83681b16476075"
+    },
+    "bmad-agent-pm": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-pm/SKILL.md",
+      "computedHash": "af3f5b3437fd7d0a50e758c64f9b473ca2de9ba0f3151d5650b651bb0c6a217d"
+    },
+    "bmad-build": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-build/SKILL.md",
+      "computedHash": "59999cff0ea63fe4b8556779094587d207e85a524b01ed474e1e478fd19be771"
+    },
+    "bmad-project-context": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-project-context/SKILL.md",
+      "computedHash": "7f04dde6ec6f137588b431b9233316ba53ca9e4f018d261d84a8b78bef6f543f"
+    },
+    "bmod-core-tools": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmod-core-tools/SKILL.md",
+      "computedHash": "45f0a0f34a74ee74fd1ea949d03d179eecd4444afcb5aa7ce50e8271e8f07945"
+    },
+    "bmod-method": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmod-method/SKILL.md",
+      "computedHash": "c53170a3087f340a114c15572c7a45208c1ce9a6c486786679ec8bcd719bfbe1"
+    },
     "ponytail": {
       "source": "DietrichGebert/ponytail",
       "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",

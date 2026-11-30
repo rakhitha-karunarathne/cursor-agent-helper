@@ -29,13 +29,12 @@ class WorkerLifecycleSmokeTest {
 
     Path configDir = Files.createDirectories(temp.resolve("config"));
     Path stateDir = Files.createDirectories(temp.resolve("state"));
-    Path logDir = Files.createDirectories(stateDir.resolve("log"));
     Path work = Files.createDirectories(temp.resolve("work"));
 
     initGitWithRemote(work);
 
     String agentCmd = commandOnPath("mock-agent") ? "mock-agent" : "agent";
-    ProcessController processes = new ProcessController(agentCmd, logDir, stateDir.resolve("data"));
+    ProcessController processes = new ProcessController(agentCmd, stateDir);
     WorkerOrchestrator orch = new WorkerOrchestrator(
         new ConfigLoader(configDir),
         new StateStore(stateDir),
@@ -52,7 +51,7 @@ class WorkerLifecycleSmokeTest {
 
     orch.bootstrap();
 
-    Path dataDir = stateDir.resolve("data").resolve("smoke");
+    Path dataDir = stateDir.resolve("smoke").resolve("data");
     Path pidFile = dataDir.resolve("mock-agent.pid");
     assertTrue(waitFor(() -> Files.exists(pidFile), 10_000), "mock-agent pid file missing");
     long pid = Long.parseLong(Files.readString(pidFile).trim());
@@ -67,7 +66,7 @@ class WorkerLifecycleSmokeTest {
     orch.onConfigCreatedOrModified(config);
 
     assertTrue(waitFor(() -> !processes.isAlive(pid), 10_000), "mock-agent should stop when disabled");
-    assertFalse(Files.exists(stateDir.resolve("smoke.json")));
+    assertFalse(Files.exists(stateDir.resolve("smoke").resolve("worker.json")));
   }
 
   private static void initGitWithRemote(Path work) throws Exception {

@@ -53,17 +53,17 @@
 
 ## ADR-008 — Log rotation in Java
 
-**Status:** Accepted  
+**Status:** Accepted (layout refined by ADR-017)  
 **Context:** Need stable naming and retention across hosts.  
 **Decision:** 10 MB → `*.log.<timestamp>.old.log`; delete `*.old.log` > 30 days; NSSM rotate off.  
-**Consequences:** Locked files use copy+truncate; mid-run rotation may briefly race with writers.
+**Consequences:** Locked files use copy+truncate; mid-run rotation may briefly race with writers. Active files live under per-worker dirs (ADR-017).
 
 ## ADR-009 — Fleet-manager skill (file ops only)
 
-**Status:** Accepted  
+**Status:** Superseded by ADR-015  
 **Context:** Need a meta-agent to onboard repos.  
 **Decision:** Skill under `runtime/.agents/skills/fleet-manager`; configs + checkouts only; no process kills; delete trees only under `checkout/`.  
-**Consequences:** Requires the helper running to honor config changes. See [FLEET-MANAGER.md](./FLEET-MANAGER.md).
+**Consequences:** Replaced by admin UI/API over the same file ops. See [FLEET-MANAGER.md](./FLEET-MANAGER.md) (retired).
 
 ## ADR-010 — Windows service name `CursorAgentHelper`
 
@@ -77,7 +77,7 @@
 **Status:** Accepted  
 **Context:** My Machines grays out workers with `repos: []` when git remotes are not registered. LocalSystem often lacks Git; stripped container PATH can too.  
 **Decision:** Prepend Git locations in NSSM `AppEnvironmentExtra`, shell `PATH`, and child env via `OsSupport.ensureGitOnPath` (Windows Program Files Git; Unix `/usr/bin` / `/usr/local/bin` when needed). Warn if `git remote` is empty.  
-**Consequences:** Reinstall/redeploy after PATH fixes; fleet-manager’s `runtime/` work dir (no product remote) stays non-selectable for repo-backed runs by design.
+**Consequences:** Reinstall/redeploy after PATH fixes; workers need a real git remote in `work_directory` to be selectable for repo-backed runs.
 
 ## ADR-012 — Cross-platform host support (Windows + Linux + Docker)
 
@@ -96,6 +96,34 @@
 ## ADR-014 — Docker GitHub auth (HTTPS primary, SSH alternate)
 
 **Status:** Accepted  
-**Context:** Agents and fleet-manager inside Docker need to clone/pull/commit/push and run GitHub CLI tasks without interactive login.  
+**Context:** Agents and admin clone/pull paths inside Docker need to clone/pull/commit/push and run GitHub CLI tasks without interactive login.  
 **Decision:** Image installs `git` + `gh`. Entrypoint (`docker/entrypoint-git.sh`) wires `GH_TOKEN` / `GITHUB_TOKEN` into a git credential helper + `.netrc`, sets commit identity from env, and prepares mounted `/root/.ssh` when present. Base Compose stays mock-safe; `docker-compose.git.yml` enables tokens/`AGENT_COMMAND=agent`; `docker-compose.git-ssh.yml` mounts SSH keys.  
 **Consequences:** Operators must supply a PAT (or SSH keys) and never bake secrets into the image. Classic PATs need `repo` (and more for Actions); fine-grained tokens need Contents + Pull requests as required. Mock demos need no GitHub credentials.
+
+## ADR-015 — Fleet admin via UI only; workers only
+
+**Status:** Accepted  
+**Context:** Remote/admin UX for the fleet should not depend on a My Machines meta-agent or an in-console Ask agent that can see the host. Operators need deterministic list/create/edit/delete.  
+**Decision:** Canonical ops live in [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md) (`fleet.list|create|edit|delete`); UX in [FLEET-UI.md](./FLEET-UI.md). The **only** admin front is the authenticated HTTP API + web UI. Every configured agent is a **worker**. **Out of scope:** Ask/`/api/prompt`, fleet-manager meta-agent. Mutation remains file/git only (JSON under `runtime/config` and `runtime/state`, plus checkouts) — **no database**; the helper reconciles configs.  
+**Consequences:** Console build implements `/api/agents*` + Agents UI only. Remove or ignore leftover `fleet-manager` config/skill. Aligns with ADR-003 (file state, not SQLite). Supersedes ADR-009.
+
+## ADR-016 — Worker OS principal ≠ helper
+
+**Status:** Accepted  
+**Context:** All workers are started from one helper process. If they share the helper’s OS account, a compromised or over-privileged agent can read sibling checkouts, state, and host secrets the helper needs for admin (env files, tokens).  
+**Decision:** Run worker processes as a **different OS user** than the helper (a shared dedicated `agentworker`-style account is enough initially). Prefer filesystem ACLs so each worker can write only its `checkout/<name>/` and entire `state/<name>/` tree. The helper account retains access to all of those paths for spawn/stop, rotation, and admin UI. **Defer** one OS user per worker until multi-tenant isolation is required.  
+**Consequences:** Linux/systemd and Docker non-root users are the first implementation targets; Windows NSSM can use a dedicated local user + ACLs. Spawning must set the worker principal explicitly when isolation is enabled. Document setup in USAGE when wiring lands.
+
+## ADR-017 — Per-worker state homes + admin UI log read
+
+**Status:** Accepted  
+**Context:** Shared `state/log` and `state/data` trees make future per-agent OS isolation awkward. Operators still need the helper to rotate logs and the admin UI to view them.  
+**Decision:** Give each worker a home under `runtime/state/<name>/` containing `worker.json`, `data/`, `out.log`, and `err.log` (rotated `*.old.log` beside the active logs). `index.json` stays at the state root (helper-only). Helper walks every worker home for rotation (ADR-008 policy unchanged). Admin API exposes authenticated log read (`fleet.logs` / `GET /api/agents/{name}/logs`); UI shows stdout/stderr (tail). Workers must not need access to other workers’ state homes.  
+**Consequences:** `WorkerLayout` + `StateStore` / `ProcessController` / `LogRotator` use the new tree; legacy `state/<name>.json` and `state/log/` are still read/maintained when present. Console log viewer sandboxes under `state/<name>/` only.
+
+## ADR-018 — Docker runtime dirs ephemeral by default
+
+**Status:** Accepted  
+**Context:** Compose previously always bind-mounted `runtime/config`, `state`, and `checkout` to the host. That helps local debugging but is not required: checkouts are disposable working copies of remotes; config/state are JSON the admin UI can recreate.  
+**Decision:** Default `docker/docker-compose.yml` keeps those dirs **inside the container**. Opt in to host mounts with `docker/docker-compose.persist.yml`.  
+**Consequences:** `down`/recreate without persist loses local working copies and worker state; remotes and the helper image remain. Persist overlay restores the old bind-mount behavior.

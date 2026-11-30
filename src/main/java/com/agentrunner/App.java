@@ -23,18 +23,15 @@ public final class App {
 
     Path configDir = parsed.configDir().toAbsolutePath().normalize();
     Path stateDir = parsed.stateDir().toAbsolutePath().normalize();
-    Path logDir = parsed.logDir().toAbsolutePath().normalize();
 
     LOG.info(() -> "configDir=" + configDir);
     LOG.info(() -> "stateDir=" + stateDir);
-    LOG.info(() -> "logDir=" + logDir);
     LOG.info(() -> "agentCommand=" + parsed.agentCommand());
     LOG.info(() -> "interactive=" + parsed.interactive());
 
-    Path workerDataRoot = stateDir.resolve("data");
     ConfigLoader configs = new ConfigLoader(configDir);
     StateStore state = new StateStore(stateDir);
-    ProcessController processes = new ProcessController(parsed.agentCommand(), logDir, workerDataRoot);
+    ProcessController processes = new ProcessController(parsed.agentCommand(), stateDir);
     WorkerOrchestrator orchestrator = new WorkerOrchestrator(configs, state, processes);
     AtomicBoolean stopped = new AtomicBoolean(false);
 
@@ -118,8 +115,8 @@ public final class App {
 
         Options:
           --config-dir <dir>     Folder of worker JSON files (required)
-          --state-dir <dir>      Folder for runtime state JSON (required)
-          --log-dir <dir>        Worker stdout/stderr logs (default: <state-dir>/log)
+          --state-dir <dir>      Folder for per-worker state (required)
+          --log-dir <dir>        Ignored (logs live under <state-dir>/<name>/); kept for old scripts
           --agent-command <cmd>  Cursor agent CLI (default: agent)
           --health-check-seconds Health poll interval (default: 10)
           --interactive          Read stdin; type 'exit' to stop all workers and quit
@@ -135,12 +132,19 @@ public final class App {
         Auth: api_key in JSON, else CURSOR_AGENT_HELPER_API_KEY, else CURSOR_API_KEY.
         The resolved key is passed to the worker as CURSOR_API_KEY (never written to state).
 
+        Per-worker state layout:
+          <state-dir>/<name>/worker.json
+          <state-dir>/<name>/data/
+          <state-dir>/<name>/out.log
+          <state-dir>/<name>/err.log
+          <state-dir>/index.json
+
         Runtime layout (after mvn package):
           runtime/executable/agent-runner.jar
           runtime/service/*.cmd     Windows: NSSM install/start/stop + run.cmd
           runtime/service/*.sh      Linux: systemd install/start/stop + run.sh
           runtime/config/*.json
-          runtime/state/{log,data}
+          runtime/state/<name>/…
           runtime/checkout/
 
         Also: Docker Compose under docker/ for Linux containers.
@@ -150,7 +154,6 @@ public final class App {
   record Args(
       Path configDir,
       Path stateDir,
-      Path logDir,
       String agentCommand,
       long healthCheckSeconds,
       boolean interactive,
@@ -159,7 +162,6 @@ public final class App {
     static Args parse(String[] args) {
       Path configDir = null;
       Path stateDir = null;
-      Path logDir = null;
       String agentCommand = "agent";
       long healthCheckSeconds = 10;
       boolean interactive = false;
@@ -171,7 +173,7 @@ public final class App {
           case "--interactive" -> interactive = true;
           case "--config-dir" -> configDir = Path.of(requireValue(args, ++i, "--config-dir"));
           case "--state-dir" -> stateDir = Path.of(requireValue(args, ++i, "--state-dir"));
-          case "--log-dir" -> logDir = Path.of(requireValue(args, ++i, "--log-dir"));
+          case "--log-dir" -> requireValue(args, ++i, "--log-dir"); // unused; logs under state-dir/<name>/
           case "--agent-command" -> agentCommand = requireValue(args, ++i, "--agent-command");
           case "--health-check-seconds" ->
               healthCheckSeconds = Long.parseLong(requireValue(args, ++i, "--health-check-seconds"));
@@ -180,15 +182,12 @@ public final class App {
       }
 
       if (help) {
-        return new Args(null, null, null, agentCommand, healthCheckSeconds, interactive, true);
+        return new Args(null, null, agentCommand, healthCheckSeconds, interactive, true);
       }
       if (configDir == null || stateDir == null) {
         throw new IllegalArgumentException("--config-dir and --state-dir are required");
       }
-      if (logDir == null) {
-        logDir = stateDir.resolve("log");
-      }
-      return new Args(configDir, stateDir, logDir, agentCommand, healthCheckSeconds, interactive, false);
+      return new Args(configDir, stateDir, agentCommand, healthCheckSeconds, interactive, false);
     }
 
     private static String requireValue(String[] args, int index, String flag) {

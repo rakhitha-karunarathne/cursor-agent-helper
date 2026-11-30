@@ -12,7 +12,7 @@ APP_HOME="$(cd "${SCRIPT_DIR}/.." && pwd)"
 JAR_PATH="${JAR_PATH:-${APP_HOME}/executable/agent-runner.jar}"
 CONFIG_DIR="${CONFIG_DIR:-${APP_HOME}/config}"
 STATE_DIR="${STATE_DIR:-${APP_HOME}/state}"
-LOG_DIR="${LOG_DIR:-${APP_HOME}/state/log}"
+LOG_DIR="${LOG_DIR:-${APP_HOME}/state}"
 AGENT_COMMAND="${AGENT_COMMAND:-agent}"
 
 if [[ -z "${JAVA_BIN:-}" ]]; then

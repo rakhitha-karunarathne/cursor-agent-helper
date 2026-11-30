@@ -40,5 +40,4 @@ ENTRYPOINT ["/usr/local/bin/entrypoint-git.sh"]
 CMD ["java", "-jar", "/app/runtime/executable/agent-runner.jar", \
      "--config-dir", "/app/runtime/config", \
      "--state-dir", "/app/runtime/state", \
-     "--log-dir", "/app/runtime/state/log", \
      "--agent-command", "mock-agent"]

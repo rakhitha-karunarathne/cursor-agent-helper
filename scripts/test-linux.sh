@@ -30,7 +30,8 @@ echo "==> Building ${IMAGE}"
 docker build -f "$(to_docker_path "${ROOT}/docker/Dockerfile")" -t "${IMAGE}" "${MOUNT_ROOT}"
 
 echo "==> Running mvn test (with RUN_LINUX_SMOKE=1) inside container"
-docker run --rm \
+# MSYS_NO_PATHCONV: Git Bash must not rewrite /workspace to a Windows path.
+MSYS_NO_PATHCONV=1 docker run --rm \
   -e RUN_LINUX_SMOKE=1 \
   -v "${MOUNT_ROOT}:/workspace" \
   -w /workspace \

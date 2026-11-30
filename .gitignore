@@ -31,7 +31,6 @@ docker/.env
 # Do not version config, logs, state, data, checkouts, or published binaries/scripts.
 runtime/config/**
 !runtime/config/.gitkeep
-!runtime/config/fleet-manager.json
 
 runtime/checkout/**
 !runtime/checkout/.gitkeep
