@@ -11,8 +11,8 @@ development_status:
   1-5-agents-list-enable: done
   1-6-add-agent: done
   1-7-edit-delete-agent: done
-  1-8-agent-logs: ready-for-dev
-  1-9-console-docker-usage: backlog
+  1-8-agent-logs: done
+  1-9-console-docker-usage: ready-for-dev
   epic-1-retrospective: backlog
 
   epic-2: backlog

@@ -38,6 +38,7 @@ class FleetAgentsApiTest {
       assertEquals(401, delete(server, "/api/agents/demo?deleteCheckout=false", null).statusCode());
       assertEquals(401, post(server, "/api/agents",
           "{\"name\":\"x\",\"gitUrl\":\"https://example.com/r.git\"}", null).statusCode());
+      assertEquals(401, get(server, "/api/agents/demo/logs", null).statusCode());
     }
   }
 
@@ -261,6 +262,73 @@ class FleetAgentsApiTest {
       assertFalse(dropBoxed.body().contains("boxed-secret"));
       assertFalse(Files.exists(configDir.resolve("boxed.json")));
       assertFalse(Files.exists(inside));
+    }
+  }
+
+  @Test
+  void logsRejectSandboxEscapeAndServeOutErrWithTailCap() throws Exception {
+    Path home = stateDir.resolve("alpha");
+    Files.createDirectories(home);
+    Files.writeString(home.resolve("err.log"), "err-only-1\nerr-only-2\n");
+    // Sibling worker content must never appear when reading alpha.
+    Path sibling = stateDir.resolve("beta");
+    Files.createDirectories(sibling);
+    Files.writeString(sibling.resolve("out.log"), "SECRET-SIBLING\n");
+
+    StringBuilder many = new StringBuilder();
+    for (int i = 1; i <= FleetService.MAX_LOG_TAIL + 50; i++) {
+      many.append("L").append(i).append('\n');
+    }
+    Files.writeString(home.resolve("out.log"), many.toString());
+
+    String token = bootstrapClearedSession("password123");
+
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+      // Path tricks / ".." home escape → 400 (never read outside state/<sanitized-name>/).
+      HttpResponse<String> nameDotDot = get(server, "/api/agents/../logs?stream=out", token);
+      assertEquals(400, nameDotDot.statusCode(), nameDotDot.body());
+      assertTrue(nameDotDot.body().toLowerCase().contains("escape")
+          || nameDotDot.body().toLowerCase().contains("invalid"), nameDotDot.body());
+
+      HttpResponse<String> nestedEscape = get(server, "/api/agents/../beta/logs?stream=out", token);
+      assertTrue(nestedEscape.statusCode() == 400 || nestedEscape.statusCode() == 404,
+          nestedEscape.body());
+
+      HttpResponse<String> badStream = get(server, "/api/agents/alpha/logs?stream=all", token);
+      assertEquals(400, badStream.statusCode(), badStream.body());
+
+      HttpResponse<String> missing = get(server, "/api/agents/ghost/logs?stream=out", token);
+      assertEquals(200, missing.statusCode(), missing.body());
+      JsonNode missingBody = mapper.readTree(missing.body());
+      assertEquals("", missingBody.path("content").asText());
+      assertEquals("out", missingBody.path("stream").asText());
+
+      HttpResponse<String> errLog = get(server, "/api/agents/alpha/logs?stream=err&tail=10", token);
+      assertEquals(200, errLog.statusCode(), errLog.body());
+      JsonNode errBody = mapper.readTree(errLog.body());
+      assertEquals("err", errBody.path("stream").asText());
+      assertEquals("alpha/err.log", errBody.path("path").asText().replace('\\', '/'));
+      assertTrue(errBody.path("content").asText().contains("err-only-1"));
+      assertTrue(errBody.path("content").asText().contains("err-only-2"));
+      assertFalse(errBody.path("content").asText().contains("SECRET-SIBLING"));
+      assertFalse(errBody.path("content").asText().contains("L1"));
+
+      HttpResponse<String> outCap = get(
+          server,
+          "/api/agents/alpha/logs?stream=out&tail=" + (FleetService.MAX_LOG_TAIL + 100),
+          token);
+      assertEquals(200, outCap.statusCode(), outCap.body());
+      JsonNode outBody = mapper.readTree(outCap.body());
+      assertEquals("out", outBody.path("stream").asText());
+      assertEquals(FleetService.MAX_LOG_TAIL, outBody.path("tail").asInt());
+      String content = outBody.path("content").asText();
+      assertFalse(content.contains("SECRET-SIBLING"));
+      assertFalse(content.startsWith("L1"));
+      long nonEmpty = java.util.Arrays.stream(content.split("\n", -1))
+          .filter(s -> !s.isEmpty())
+          .count();
+      assertEquals(FleetService.MAX_LOG_TAIL, nonEmpty);
+      assertTrue(content.contains("L" + (FleetService.MAX_LOG_TAIL + 50)));
     }
   }
 

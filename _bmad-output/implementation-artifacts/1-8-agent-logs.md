@@ -1,6 +1,6 @@
 # Story 1.8: Agent logs viewer (`fleet.logs`)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -19,10 +19,10 @@ so that I can debug workers without direct filesystem access or cross-reading ot
 
 ## Tasks / Subtasks
 
-- [ ] Implement `fleet.logs` reader using `WorkerLayout` paths (AC: #1–3, #5)
-- [ ] HTTP route (AC: #1–2)
-- [ ] Logs UI per mockup (AC: #4)
-- [ ] Tests (AC: #6)
+- [x] Implement `fleet.logs` reader using `WorkerLayout` paths (AC: #1–3, #5)
+- [x] HTTP route (AC: #1–2)
+- [x] Logs UI per mockup (AC: #4)
+- [x] Tests (AC: #6)
 
 ## Dev Notes
 
@@ -46,8 +46,27 @@ so that I can debug workers without direct filesystem access or cross-reading ot
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+None.
 
 ### Completion Notes List
 
+- `FleetService.readLogs`: `WorkerLayout.activeLog` + `requireInsideHome`; home must be a direct child of state root (rejects `..` escape); missing file → empty `content`
+- Default tail 500, hard cap 5000; response `{ name, stream, path, content, tail }`
+- `GET /api/agents/{name}/logs?stream=out|err&tail=…` → 400 on invalid stream / path escape
+- Logs UI: stdout/stderr toggle, Refresh, monospace dark tail, Back to Agents; UI calls API only
+- Tests: sandbox escape (`..`), out vs err isolation from sibling, tail cap, missing file empty content
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/FleetService.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.js`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/FleetAgentsApiTest.java`
+- `_bmad-output/implementation-artifacts/1-8-agent-logs.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
