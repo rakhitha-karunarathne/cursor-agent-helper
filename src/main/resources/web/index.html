@@ -196,6 +196,44 @@
         </div>
       </div>
     </main>
+
+    <div class="modal-backdrop hidden" id="edit-agent-modal">
+      <div class="modal" role="dialog" aria-labelledby="edit-agent-title">
+        <h2 id="edit-agent-title">Edit agent</h2>
+        <label for="edit-agent-name">Name</label>
+        <input id="edit-agent-name" type="text" readonly />
+        <label class="check-row">
+          <input type="checkbox" id="edit-agent-enabled" />
+          Enabled
+        </label>
+        <label for="edit-agent-work">Work directory</label>
+        <input id="edit-agent-work" type="text" autocomplete="off" />
+        <p class="hint warn" id="edit-agent-restart-warn">Worker will restart if enabled.</p>
+        <label for="edit-agent-key">API key</label>
+        <input id="edit-agent-key" type="password" autocomplete="new-password" placeholder="Unchanged" />
+        <div class="row">
+          <button type="button" class="primary" id="edit-agent-save">Save</button>
+          <button type="button" id="edit-agent-cancel">Cancel</button>
+        </div>
+        <p class="err hidden" id="edit-agent-err"></p>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="delete-agent-modal">
+      <div class="modal" role="dialog" aria-labelledby="delete-agent-title">
+        <h2 id="delete-agent-title">Remove agent?</h2>
+        <p class="lead" id="delete-agent-lead">Remove this worker from the fleet?</p>
+        <label class="check-row" id="delete-checkout-row">
+          <input type="checkbox" id="delete-agent-checkout" />
+          Also delete local checkout
+        </label>
+        <div class="row">
+          <button type="button" class="danger" id="delete-agent-confirm">Delete</button>
+          <button type="button" id="delete-agent-cancel">Cancel</button>
+        </div>
+        <p class="err hidden" id="delete-agent-err"></p>
+      </div>
+    </div>
   </div>
   <div class="toast hidden" id="toast"></div>
   <script src="/app.js"></script>

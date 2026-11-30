@@ -107,17 +107,80 @@ final class FleetService {
     return out;
   }
 
-  Map<String, Object> setEnabled(String name, boolean enabled) throws IOException {
+  /**
+   * {@code fleet.edit}: patch {@code enabled}, {@code work_directory}, and/or {@code api_key}.
+   * Empty/blank {@code apiKey} leaves the stored key unchanged. Name is immutable.
+   */
+  Map<String, Object> editAgent(String name, Boolean enabled, String workDirectory, String apiKey)
+      throws IOException {
     String safe = requireValidName(name);
     Path file = configFile(safe);
     if (!Files.isRegularFile(file)) {
       throw new IllegalArgumentException("Agent not found: " + safe);
     }
     WorkerConfig existing = MAPPER.readValue(file.toFile(), WorkerConfig.class);
-    WorkerConfig updated = new WorkerConfig(existing.workDirectory(), enabled, existing.apiKey());
+    boolean nextEnabled = enabled != null ? enabled : existing.enabled();
+    String nextWork = workDirectory != null ? workDirectory.trim() : existing.workDirectory();
+    if (nextWork.isBlank()) {
+      throw new IllegalArgumentException("work_directory is required");
+    }
+    // Blank apiKey means leave unchanged (never clear via empty patch).
+    String nextKey = (apiKey != null && !apiKey.isBlank()) ? apiKey.trim() : existing.apiKey();
+    WorkerConfig updated = new WorkerConfig(nextWork, nextEnabled, nextKey);
     writeConfigAtomic(file, updated);
     WorkerRuntime runtime = state.load(safe).orElse(null);
     return toEditRow(safe, updated, runtime);
+  }
+
+  /**
+   * {@code fleet.delete}: disable then remove config; optionally delete checkout tree
+   * only when {@code work_directory} is under the checkout root.
+   */
+  Map<String, Object> deleteAgent(String name, boolean deleteCheckout) throws IOException {
+    String safe = requireValidName(name);
+    Path file = configFile(safe);
+    if (!Files.isRegularFile(file)) {
+      throw new IllegalArgumentException("Agent not found: " + safe);
+    }
+    WorkerConfig existing = MAPPER.readValue(file.toFile(), WorkerConfig.class);
+    Path workPath = Path.of(existing.workDirectory()).toAbsolutePath().normalize();
+
+    if (deleteCheckout && !isUnderCheckout(workPath)) {
+      throw new IllegalArgumentException(
+          "Checkout delete refused: work_directory is not under checkout root ("
+              + checkoutDir
+              + ")");
+    }
+
+    // Stop via config: disable first, then remove so reconcile does not restart.
+    WorkerConfig disabled = new WorkerConfig(existing.workDirectory(), false, existing.apiKey());
+    writeConfigAtomic(file, disabled);
+    Files.deleteIfExists(file);
+
+    boolean checkoutDeleted = false;
+    if (deleteCheckout) {
+      deleteRecursive(workPath);
+      checkoutDeleted = true;
+    }
+
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("name", safe);
+    out.put("configRemoved", true);
+    out.put("checkoutDeleted", checkoutDeleted);
+    return out;
+  }
+
+  boolean isUnderCheckout(Path workPath) {
+    Path work = workPath.toAbsolutePath().normalize();
+    Path root = checkoutDir;
+    return work.startsWith(root) && !work.equals(root);
+  }
+
+  boolean isUnderCheckout(String workDirectory) {
+    if (workDirectory == null || workDirectory.isBlank()) {
+      return false;
+    }
+    return isUnderCheckout(Path.of(workDirectory));
   }
 
   private void ensureCheckout(Path target, String gitUrl, String branch) throws IOException {
@@ -252,13 +315,14 @@ final class FleetService {
     return value.trim();
   }
 
-  private static Map<String, Object> toListRow(String name, WorkerConfig config, WorkerRuntime runtime) {
+  private Map<String, Object> toListRow(String name, WorkerConfig config, WorkerRuntime runtime) {
     Map<String, Object> row = new LinkedHashMap<>();
     row.put("name", name);
     row.put("workDirectory", config.workDirectory());
     row.put("enabled", config.enabled());
     row.put("running", isRunning(runtime));
     row.put("hasApiKey", hasApiKey(config));
+    row.put("canDeleteCheckout", isUnderCheckout(config.workDirectory()));
     return row;
   }
 

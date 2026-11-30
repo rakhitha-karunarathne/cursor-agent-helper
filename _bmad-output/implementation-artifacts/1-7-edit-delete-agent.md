@@ -1,6 +1,6 @@
 # Story 1.7: Edit + delete agent
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -21,10 +21,10 @@ so that I can maintain the fleet without renaming in place or killing processes 
 
 ## Tasks / Subtasks
 
-- [ ] Complete `fleet.edit` beyond enabled-only (AC: #1–3)
-- [ ] Implement `fleet.delete` (AC: #4–5)
-- [ ] Edit + Delete UI (AC: #6–7)
-- [ ] Tests (AC: #8)
+- [x] Complete `fleet.edit` beyond enabled-only (AC: #1–3)
+- [x] Implement `fleet.delete` (AC: #4–5)
+- [x] Edit + Delete UI (AC: #6–7)
+- [x] Tests (AC: #8)
 
 ## Dev Notes
 
@@ -47,8 +47,29 @@ so that I can maintain the fleet without renaming in place or killing processes 
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+None.
 
 ### Completion Notes List
 
+- `FleetService.editAgent`: patch enabled / work_directory / api_key; blank apiKey leaves stored key; response `{ name, workDirectory, enabled, hasApiKey }` never echoes secret
+- `FleetService.deleteAgent`: sandbox-check checkout delete first, then disable + remove config; optional recursive delete only under checkout root
+- `PATCH /api/agents/{name}` accepts camel/snake aliases; refuses `name` (rename) and unknown fields
+- `DELETE /api/agents/{name}?deleteCheckout=false|true` → `{ name, configRemoved, checkoutDeleted }`
+- Edit modal: name read-only, restart warning, API key placeholder “Unchanged”
+- Delete modal: checkout checkbox enabled only when `canDeleteCheckout` from list
+- Tests: patch fields + empty key + rename/unknown refuse; delete sandbox refuse outside checkout; hasApiKey
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/FleetService.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.js`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/FleetAgentsApiTest.java`
+- `_bmad-output/implementation-artifacts/1-7-edit-delete-agent.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
