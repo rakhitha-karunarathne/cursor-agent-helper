@@ -1,10 +1,12 @@
 package com.agentrunner;
 
+import com.agentrunner.admin.AdminHttpServer;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.ConsoleHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,23 +30,62 @@ public final class App {
     LOG.info(() -> "stateDir=" + stateDir);
     LOG.info(() -> "agentCommand=" + parsed.agentCommand());
     LOG.info(() -> "interactive=" + parsed.interactive());
+    LOG.info(() -> "adminHttp=" + parsed.adminHttp()
+        + " bind=" + parsed.adminBind()
+        + " port=" + parsed.adminPort());
 
     ConfigLoader configs = new ConfigLoader(configDir);
     StateStore state = new StateStore(stateDir);
     ProcessController processes = new ProcessController(parsed.agentCommand(), stateDir);
     WorkerOrchestrator orchestrator = new WorkerOrchestrator(configs, state, processes);
     AtomicBoolean stopped = new AtomicBoolean(false);
+    AtomicReference<AdminHttpServer> adminRef = new AtomicReference<>();
 
-    Runtime.getRuntime().addShutdownHook(new Thread(() -> stopOnce(orchestrator, stopped, "shutdown hook")));
+    Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+      stopAdmin(adminRef);
+      stopOnce(orchestrator, stopped, "shutdown hook");
+    }));
 
-    orchestrator.bootstrap();
-    try (ConfigWatcher watcher = new ConfigWatcher(configDir, orchestrator, processes.logRotator())) {
-      if (parsed.interactive()) {
-        runInteractive(watcher, orchestrator, stopped, parsed.healthCheckSeconds());
-      } else {
-        LOG.info("Watching for worker config changes");
-        watcher.run(parsed.healthCheckSeconds());
+    try {
+      AdminHttpServer admin = startAdminHttp(parsed);
+      if (admin != null) {
+        adminRef.set(admin);
       }
+
+      orchestrator.bootstrap();
+      try (ConfigWatcher watcher = new ConfigWatcher(configDir, orchestrator, processes.logRotator())) {
+        if (parsed.interactive()) {
+          runInteractive(watcher, orchestrator, stopped, parsed.healthCheckSeconds());
+        } else {
+          LOG.info("Watching for worker config changes");
+          watcher.run(parsed.healthCheckSeconds());
+        }
+      }
+    } finally {
+      stopAdmin(adminRef);
+    }
+  }
+
+  private static AdminHttpServer startAdminHttp(Args parsed) {
+    if (!parsed.adminHttp()) {
+      LOG.info("Admin HTTP disabled");
+      return null;
+    }
+    try {
+      return AdminHttpServer.start(parsed.adminBind(), parsed.adminPort());
+    } catch (Exception e) {
+      LOG.log(Level.SEVERE,
+          "Admin HTTP failed to bind on " + parsed.adminBind() + ":" + parsed.adminPort()
+              + "; continuing without console",
+          e);
+      return null;
+    }
+  }
+
+  private static void stopAdmin(AtomicReference<AdminHttpServer> adminRef) {
+    AdminHttpServer admin = adminRef.getAndSet(null);
+    if (admin != null) {
+      admin.close();
     }
   }
 
@@ -120,6 +161,10 @@ public final class App {
           --agent-command <cmd>  Cursor agent CLI (default: agent)
           --health-check-seconds Health poll interval (default: 10)
           --interactive          Read stdin; type 'exit' to stop all workers and quit
+          --admin-http           Enable admin console HTTP (default; or ADMIN_HTTP=1)
+          --no-admin-http        Disable admin console HTTP (or ADMIN_HTTP=0)
+          --admin-bind <host>    Admin bind address (default: 127.0.0.1 or ADMIN_BIND)
+          --admin-port <port>    Admin HTTP port (default: 7400 or ADMIN_PORT; 0 = ephemeral)
           --help                 Show this help
 
         Worker JSON (filename without .json is the worker name):
@@ -157,6 +202,9 @@ public final class App {
       String agentCommand,
       long healthCheckSeconds,
       boolean interactive,
+      boolean adminHttp,
+      String adminBind,
+      int adminPort,
       boolean help
   ) {
     static Args parse(String[] args) {
@@ -165,29 +213,56 @@ public final class App {
       String agentCommand = "agent";
       long healthCheckSeconds = 10;
       boolean interactive = false;
+      boolean adminHttp = envTruthy("ADMIN_HTTP", true);
+      String adminBind = envOr("ADMIN_BIND", "127.0.0.1");
+      int adminPort = 7400;
+      String envPortRaw = System.getenv("ADMIN_PORT");
+      if (envPortRaw != null && !envPortRaw.isBlank()) {
+        Integer parsedEnvPort = parsePort(envPortRaw);
+        if (parsedEnvPort == null) {
+          LOG.warning("Invalid ADMIN_PORT; admin HTTP will be disabled");
+          adminHttp = false;
+        } else {
+          adminPort = parsedEnvPort;
+        }
+      }
       boolean help = false;
 
       for (int i = 0; i < args.length; i++) {
         switch (args[i]) {
           case "--help", "-h" -> help = true;
           case "--interactive" -> interactive = true;
+          case "--admin-http" -> adminHttp = true;
+          case "--no-admin-http" -> adminHttp = false;
           case "--config-dir" -> configDir = Path.of(requireValue(args, ++i, "--config-dir"));
           case "--state-dir" -> stateDir = Path.of(requireValue(args, ++i, "--state-dir"));
           case "--log-dir" -> requireValue(args, ++i, "--log-dir"); // unused; logs under state-dir/<name>/
           case "--agent-command" -> agentCommand = requireValue(args, ++i, "--agent-command");
           case "--health-check-seconds" ->
               healthCheckSeconds = Long.parseLong(requireValue(args, ++i, "--health-check-seconds"));
+          case "--admin-bind" -> adminBind = requireValue(args, ++i, "--admin-bind");
+          case "--admin-port" -> {
+            Integer parsedPort = parsePort(requireValue(args, ++i, "--admin-port"));
+            if (parsedPort == null) {
+              LOG.warning("Invalid --admin-port; admin HTTP will be disabled");
+              adminHttp = false;
+            } else {
+              adminPort = parsedPort;
+            }
+          }
           default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
         }
       }
 
       if (help) {
-        return new Args(null, null, agentCommand, healthCheckSeconds, interactive, true);
+        return new Args(null, null, agentCommand, healthCheckSeconds, interactive,
+            adminHttp, adminBind, adminPort, true);
       }
       if (configDir == null || stateDir == null) {
         throw new IllegalArgumentException("--config-dir and --state-dir are required");
       }
-      return new Args(configDir, stateDir, agentCommand, healthCheckSeconds, interactive, false);
+      return new Args(configDir, stateDir, agentCommand, healthCheckSeconds, interactive,
+          adminHttp, adminBind, adminPort, false);
     }
 
     private static String requireValue(String[] args, int index, String flag) {
@@ -195,6 +270,35 @@ public final class App {
         throw new IllegalArgumentException(flag + " requires a value");
       }
       return args[index];
+    }
+
+    private static String envOr(String name, String defaultValue) {
+      String value = System.getenv(name);
+      return value == null || value.isBlank() ? defaultValue : value.trim();
+    }
+
+    private static boolean envTruthy(String name, boolean defaultValue) {
+      String value = System.getenv(name);
+      if (value == null || value.isBlank()) {
+        return defaultValue;
+      }
+      return switch (value.trim().toLowerCase()) {
+        case "0", "false", "no", "off" -> false;
+        case "1", "true", "yes", "on" -> true;
+        default -> defaultValue;
+      };
+    }
+
+    private static Integer parsePort(String raw) {
+      try {
+        int port = Integer.parseInt(raw.trim());
+        if (port < 0 || port > 65535) {
+          return null;
+        }
+        return port;
+      } catch (NumberFormatException e) {
+        return null;
+      }
     }
   }
 }

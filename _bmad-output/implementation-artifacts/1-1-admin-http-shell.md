@@ -1,6 +1,6 @@
 # Story 1.1: Admin HTTP listener + static console shell
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -18,13 +18,13 @@ so that I can open the admin UI in a browser without a separate web server.
 
 ## Tasks / Subtasks
 
-- [ ] Add admin HTTP server (JDK `HttpServer` or equivalent — prefer no heavy framework) (AC: #1–4)
-  - [ ] Config: bind address + port via CLI/env (document defaults in story 1.9; pick sensible defaults now e.g. `127.0.0.1:7400`)
-  - [ ] Flag to enable/disable admin HTTP (default on for local, document later)
-- [ ] Static file handler rooted at classpath or `runtime/` web dir; publish via Maven if needed (AC: #1–2)
-- [ ] Minimal HTML shell matching mockup brand “Agent Helper” (can be stub until 1.2–1.3 wires routes) (AC: #1)
-- [ ] Wire start/stop into `App` without breaking config watcher / orchestrator (AC: #3–4)
-- [ ] Tests for sandbox + `GET /` (AC: #5)
+- [x] Add admin HTTP server (JDK `HttpServer` or equivalent — prefer no heavy framework) (AC: #1–4)
+  - [x] Config: bind address + port via CLI/env (document defaults in story 1.9; pick sensible defaults now e.g. `127.0.0.1:7400`)
+  - [x] Flag to enable/disable admin HTTP (default on for local, document later)
+- [x] Static file handler rooted at classpath or `runtime/` web dir; publish via Maven if needed (AC: #1–2)
+- [x] Minimal HTML shell matching mockup brand “Agent Helper” (can be stub until 1.2–1.3 wires routes) (AC: #1)
+- [x] Wire start/stop into `App` without breaking config watcher / orchestrator (AC: #3–4)
+- [x] Tests for sandbox + `GET /` (AC: #5)
 
 ## Dev Notes
 
@@ -53,8 +53,23 @@ so that I can open the admin UI in a browser without a separate web server.
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+Bugbot review on uncommitted diff; fixed invalid ADMIN_PORT/--admin-port handling, try/finally lifecycle, HEAD error bodies, %2e%2e traversal test.
 
 ### Completion Notes List
 
+- JDK `HttpServer` serves classpath `web/`; default `127.0.0.1:7400`; `--no-admin-http` / `ADMIN_HTTP=0` disables; bind/parse failures log and continue supervision.
+- `mvn test` green.
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/AdminHttpServer.java`
+- `src/main/java/com/agentrunner/App.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/AdminHttpServerTest.java`
+- `_bmad-output/implementation-artifacts/1-1-admin-http-shell.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
