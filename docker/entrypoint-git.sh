@@ -65,7 +65,7 @@ if [[ -n "${GIT_COMMITTER_EMAIL:-}" ]]; then
   git config --global user.email "${GIT_COMMITTER_EMAIL}"
 fi
 
-# SSH alternate: host mounts keys at /root/.ssh (or /home/agent/.ssh).
+# SSH: host mounts keys at /root/.ssh (or /home/agent/.ssh).
 for ssh_dir in /root/.ssh /home/agent/.ssh; do
   if [[ -d "${ssh_dir}" ]]; then
     chmod 700 "${ssh_dir}" 2>/dev/null || true
@@ -74,6 +74,24 @@ for ssh_dir in /root/.ssh /home/agent/.ssh; do
     if [[ ! -f "${ssh_dir}/known_hosts" ]] || [[ ! -s "${ssh_dir}/known_hosts" ]]; then
       ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> "${ssh_dir}/known_hosts" 2>/dev/null || true
       chmod 644 "${ssh_dir}/known_hosts" 2>/dev/null || true
+    fi
+    # Remote Docker via DOCKER_HOST=ssh://user@host[:port] (no-op if mount is :ro — put host in known_hosts first)
+    if [[ "${DOCKER_HOST:-}" == ssh://* ]]; then
+      _dh="${DOCKER_HOST#ssh://}"
+      _dh="${_dh#*@}"
+      _port=""
+      if [[ "${_dh}" == *:* ]]; then
+        _port="${_dh##*:}"
+        _dh="${_dh%%:*}"
+      fi
+      if [[ -n "${_dh}" ]]; then
+        if [[ -n "${_port}" ]]; then
+          ssh-keyscan -p "${_port}" -t rsa,ecdsa,ed25519 "${_dh}" >> "${ssh_dir}/known_hosts" 2>/dev/null || true
+        else
+          ssh-keyscan -t rsa,ecdsa,ed25519 "${_dh}" >> "${ssh_dir}/known_hosts" 2>/dev/null || true
+        fi
+        chmod 644 "${ssh_dir}/known_hosts" 2>/dev/null || true
+      fi
     fi
   fi
 done

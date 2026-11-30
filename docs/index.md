@@ -9,7 +9,8 @@ Cursor Agent Helper — config-driven supervisor for Cursor My Machines workers 
 | [DECISIONS.md](./DECISIONS.md) | Architecture decision records (ADRs) |
 | [DESIGN.md](./DESIGN.md) | Why the product took its current shape |
 | [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md) | Fleet ops (`list` / `create` / `edit` / `delete`) + HTTP |
-| [FLEET-UI.md](./FLEET-UI.md) | Fleet web console UX (Agents admin) |
+| [FLEET-UI.md](./FLEET-UI.md) | Fleet web console UX (auth + Agents) |
+| [../_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md](../_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md) | Detailed UX spine + mockup for login/TOTP/fleet |
 | [FLEET-MANAGER.md](./FLEET-MANAGER.md) | Retired fleet-manager meta-agent (historical) |
 
 Admin/implementer skill: `.agents/skills/fleet-admin-workflows/SKILL.md`.

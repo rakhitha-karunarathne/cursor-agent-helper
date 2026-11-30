@@ -105,7 +105,7 @@ mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-- Image: Eclipse Temurin 21 + `git` + `gh` + Maven  
+- Image: Eclipse Temurin 21 + `git` + `gh` + Maven + Docker CLI client (no daemon)  
 - Default `AGENT_COMMAND=mock-agent` (see `docker/mock-agent.sh`)  
 - **Ephemeral runtime (default):** `config` / `state` / `checkout` stay inside the container. `docker compose … down -v` or removing the container discards them (working copies only — remotes still have the code).  
 - **Host-backed (optional):** add `docker/docker-compose.persist.yml` to bind-mount `../runtime/{config,state,checkout}` when you want to inspect or keep dirs across recreate.
@@ -135,6 +135,29 @@ docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml -f 
 ```
 
 Use `git@github.com:…` remotes when relying on SSH. HTTPS remotes still use the token if set.
+
+### Optional Docker engine access (pick one)
+
+Image has a Docker **client** only. Add **one** overlay — not both.
+
+**A — Host socket** (sibling containers on this Docker host; ≈ root on that host):
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-sock.yml up --build -d
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-sock.yml exec agent-helper docker info
+```
+
+**B — Remote SSH** (daemon on another machine; no `docker.sock`):
+
+1. Set `DOCKER_HOST=ssh://user@docker-host` and `DOCKER_SSH_DIR` (private key + `known_hosts` that includes that host; same folder as `GIT_SSH_DIR` is fine).
+2. Remote user must be allowed to run `docker`.
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-ssh.yml --env-file docker/.env up --build -d
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-ssh.yml exec agent-helper docker info
+```
+
+Combine either with git/persist overlays as needed. With SSH, bind mounts in `docker run` are paths on the **remote** host.
 
 ### Verify GitHub tools in a running container
 

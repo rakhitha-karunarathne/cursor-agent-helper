@@ -1,0 +1,17 @@
+# Optional: Docker CLI talks to a remote daemon over SSH (no docker.sock).
+# Do NOT combine with docker-compose.docker-sock.yml.
+# Usage:
+#   set DOCKER_HOST=ssh://user@docker-host
+#   set DOCKER_SSH_DIR to a host dir with private key + known_hosts (same path as GIT_SSH_DIR is fine)
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-ssh.yml --env-file docker/.env up --build -d
+#
+# Windows Docker Desktop example:
+#   DOCKER_SSH_DIR=C:/Users/You/.ssh
+# Remote user must be allowed to run docker (group docker or root).
+
+services:
+  agent-helper:
+    environment:
+      DOCKER_HOST: ${DOCKER_HOST:?set DOCKER_HOST e.g. ssh://user@docker-host}
+    volumes:
+      - ${DOCKER_SSH_DIR}:/root/.ssh:ro

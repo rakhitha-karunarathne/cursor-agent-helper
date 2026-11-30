@@ -1,6 +1,6 @@
 FROM eclipse-temurin:21-jdk-jammy
 
-# git + gh (GitHub CLI) for agent/fleet GitHub operations inside the container.
+# git + gh for agent/fleet GitHub ops; docker CLI client for optional remote DOCKER_HOST=ssh://…
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
        ca-certificates curl git gnupg openssh-client \
@@ -11,6 +11,10 @@ RUN apt-get update \
        > /etc/apt/sources.list.d/github-cli.list \
   && apt-get update \
   && apt-get install -y --no-install-recommends gh maven \
+  && DOCKER_ARCH="$(dpkg --print-architecture)" \
+  && case "${DOCKER_ARCH}" in amd64) DOCKER_ARCH=x86_64 ;; arm64) DOCKER_ARCH=aarch64 ;; esac \
+  && curl -fsSL "https://download.docker.com/linux/static/stable/${DOCKER_ARCH}/docker-27.3.1.tgz" \
+       | tar -xz -C /usr/local/bin --strip-components=1 docker/docker \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

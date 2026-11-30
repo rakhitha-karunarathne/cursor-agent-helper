@@ -1,9 +1,11 @@
 # Fleet web UI
 
 **Last updated:** 2026-11-30  
-**Ops contract:** [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)
+**Ops contract:** [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)  
+**UX spine (flows, states, copy):** [`_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md`](../_bmad-output/ux-quick-fleet-admin/EXPERIENCE.md)  
+**Mockup:** [`_bmad-output/ux-quick-fleet-admin/mockups/console.html`](../_bmad-output/ux-quick-fleet-admin/mockups/console.html)
 
-UX contract for the authenticated fleet console: structured **Agents** CRUD for **worker** agents only. All fleet admin happens here (and the matching HTTP API). No Ask/prompt UI. No fleet-manager meta-agent.
+UX contract for the authenticated fleet console: **login / password / TOTP** plus structured **Agents** CRUD for **worker** agents only. All fleet admin happens here (and the matching HTTP API). No Ask/prompt UI. No fleet-manager meta-agent.
 
 MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops console, not a marketing landing.
 
@@ -12,7 +14,9 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 ## Auth assumptions
 
 - Password + TOTP → short-lived JWT (no “remember me”).
-- Default admin; forced password change on first login (`mustChangePassword`).
+- Default admin; forced first-login **password change**, then enroll **at least one** TOTP device.
+- **Multiple TOTP devices:** each device has its own secret; login accepts a code from **any** enrolled device. Account can **add** / **remove** devices later (cannot remove the last device until another is added).
+- **Later password change** on Account (current + new + confirm), separate from the first-login gate.
 - JWT in memory or `sessionStorage`; on `401` clear token and return to login.
 - Remote access via Cloudflare Tunnel; same UI, no special remote chrome.
 
@@ -20,25 +24,54 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 
 | Route | Purpose |
 |-------|---------|
-| `/login` | Username/password then TOTP |
-| `/` | **Agents** home (default after auth) |
-| `/account` | Change password; TOTP enrolled status |
+| `/login` | Username + password |
+| `/login/totp` | Mid-auth 6-digit TOTP |
+| `/password/change` | Forced password change (gate; no shell nav) |
+| `/totp/enroll` | First TOTP device (gate; QR + confirm) |
+| `/` | **Agents** home (default after gates) |
+| `/account` | Later password change; TOTP **device list** / add / remove |
+| `/account/totp/add` | Add another TOTP device (or modal on Account) |
 
-**Shell:** product title **Agent Helper**; nav **Agents**; **Logout**. No sidebar. No Ask link.
+**Shell** (only after gates cleared): product title **Agent Helper**; nav **Agents** | **Account**; **Logout**. No sidebar. No Ask link.
 
 ```
-Login / TOTP → Shell
-                 ├─ Agents (/)  → Add | Edit | Delete
-                 └─ Account (/account)
+/login → /login/totp? → /password/change? → /totp/enroll? → / (Agents)
+                                                      └─ /account
 ```
 
 ## Screens
 
-### Login
+### Login — credentials
 
-1. Username + password; errors stay on-form.
-2. TOTP step (6-digit).
-3. If `mustChangePassword`, block nav until new password is set, then continue to Agents.
+- Title **Agent Helper**; Username; Password; **Continue**.
+- Errors on-form (“Invalid username or password.”). Loading disables submit.
+
+### Login — TOTP
+
+- After valid password, if ≥1 device enrolled: 6-digit field; lead **“Enter a code from any enrolled authenticator.”**; **Verify**; **Back** clears mid-auth.
+- Error: “That code didn’t work. Try again.”
+
+### Password change (gate)
+
+- Shown when `mustChangePassword`. No Agents nav; optional **Sign out**.
+- New + Confirm; **Update password**. Blocks until success.
+
+### TOTP enroll (first device gate)
+
+- When device count is 0 (`mustEnrollTotp`). Optional device name (default “Primary”).
+- QR + manual secret (copy) + confirm code; **Enable authenticator**. No skip.
+
+### Account — password (anytime)
+
+- **Current password**, **New password**, **Confirm** → **Change password**.
+- Success toast; re-login if the API rotates the session.
+
+### Account — authenticator devices (anytime)
+
+- Table: **Name**, **Added**, **Remove**.
+- **Add device** → password (+ existing TOTP if any) → name → QR/secret → confirm → row added.
+- **Remove** → confirm with password + TOTP; codes from that app stop working.
+- **Cannot remove the last device** until another is enrolled (banner explains). Soft cap ~10 devices.
 
 ### Agents home — `fleet.list` / partial `fleet.edit`
 
@@ -93,30 +126,29 @@ Modal: “Remove **{name}** from the fleet?”
 **API:** `GET /api/agents/{name}/logs?stream=out|err&tail=…`.
 
 - Open from row **Logs** (panel or `/agents/{name}/logs`).
-- Toggle **stdout** / **stderr**; **Refresh**; show last N lines in a monospace read-only view.
-- Optional: list rotated `*.old.log` in that worker’s log dir (download/view later; MVP = active tail).
+- Toggle **stdout** / **stderr**; **Refresh**; monospace read-only tail.
 - Helper serves file bytes; UI never reads the filesystem directly.
 
-### Account
+## Control → workflow / auth map
 
-- Change password; show whether TOTP is enrolled. Minimal.
-
-## Control → workflow map
-
-| UI control | Workflow / API |
+| UI control | API / behavior |
 |------------|----------------|
-| Agents table load / Refresh / auto-refresh | `fleet.list` → `GET /api/agents` |
+| Login Continue | Auth password step |
+| TOTP Verify | Auth TOTP step → JWT |
+| Password gate | Auth change-password |
+| TOTP enroll | Auth enroll / confirm |
+| Account password change | Auth change-password (anytime) |
+| Add / remove TOTP device | Auth TOTP device APIs |
+| Agents table / Refresh | `fleet.list` → `GET /api/agents` |
 | Enabled toggle | `fleet.edit` → `PATCH /api/agents/{name}` |
-| Add agent submit | `fleet.create` → `POST /api/agents` |
-| Edit save | `fleet.edit` → `PATCH /api/agents/{name}` |
-| Delete confirm | `fleet.delete` → `DELETE /api/agents/{name}` |
-| Logs open / refresh / stream toggle | `fleet.logs` → `GET /api/agents/{name}/logs` |
+| Add / Edit / Delete / Logs | `fleet.create` / `edit` / `delete` / `logs` |
 
 ## Accessibility and density
 
 - Keyboard-reachable controls; focus trap in modals.
 - Prefer table + forms over cards; status via text/badge, not color alone.
 - No hero or marketing layout.
+- Gate pages: no shell nav; Sign out allowed.
 
 ## Verification
 
@@ -126,5 +158,5 @@ Before considering admin UI/API work complete: run `bash scripts/test-linux.sh` 
 
 - Ask / `/api/prompt` / any admin AI agent in `runtime/`
 - Fleet-manager meta-agent
-- Implementing the Java server, static assets, Tunnel wiring, or multi-user RBAC
-- Agent rename (use delete + create)
+- TOTP backup codes (MVP: secret shown only during enroll)
+- Multi-user RBAC; agent rename (use delete + create)
