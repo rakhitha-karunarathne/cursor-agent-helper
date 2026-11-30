@@ -1,6 +1,6 @@
 # Story 1.4: Account password change + TOTP device management
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -20,10 +20,10 @@ so that I can rotate credentials and keep backup authenticators without reinstal
 
 ## Tasks / Subtasks
 
-- [ ] Account password change API (anytime path; reuse hash rules from 1.2) (AC: #2)
-- [ ] Device list / add / remove APIs (AC: #3–6)
-- [ ] Account UI per mockup screen 6/7 + enroll enroll UI from 1.3 (AC: #1–6)
-- [ ] Tests (AC: #7)
+- [x] Account password change API (anytime path; reuse hash rules from 1.2) (AC: #2)
+- [x] Device list / add / remove APIs (AC: #3–6)
+- [x] Account UI per mockup screen 6/7 + reuse enroll UI from 1.3 (AC: #1–6)
+- [x] Tests (AC: #7)
 
 ## Dev Notes
 
@@ -46,8 +46,26 @@ so that I can rotate credentials and keep backup authenticators without reinstal
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+None.
 
 ### Completion Notes List
 
+- Routes: `GET /api/auth/totp/devices` (id/label/createdAt only); `DELETE|POST …/devices/{id}` with password+code; enroll/start requires password+code when device count ≥ 1
+- `POST /api/auth/password` accepts optional `currentPassword`; required when `mustChangePassword` is already false (Account anytime path); forced gate unchanged
+- Account shell view: Password section + devices table; Add device reuses enroll start/confirm; soft cap disables Add at `MAX_TOTP_DEVICES` (10); last-device remove blocked with exact copy
+- Secrets never returned from list/confirm/remove; DOM cleared after add confirm
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/AdminAuthStore.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/resources/web/index.html`
+- `src/main/resources/web/app.js`
+- `src/main/resources/web/app.css`
+- `src/test/java/com/agentrunner/admin/AccountTotpDevicesTest.java`
+- `_bmad-output/implementation-artifacts/1-4-account-totp-devices.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`

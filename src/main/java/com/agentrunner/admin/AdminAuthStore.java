@@ -116,6 +116,20 @@ final class AdminAuthStore {
     }
   }
 
+  /** Public device rows — never includes secrets. */
+  List<TotpDeviceView> listDevices() {
+    synchronized (lock) {
+      List<TotpDeviceView> out = new ArrayList<>();
+      if (doc.totpDevices == null) {
+        return out;
+      }
+      for (TotpDevice device : doc.totpDevices) {
+        out.add(new TotpDeviceView(device.id, device.label, device.createdAt));
+      }
+      return out;
+    }
+  }
+
   PendingEnroll beginEnroll(String label) {
     synchronized (lock) {
       if (doc.totpDevices != null && doc.totpDevices.size() >= MAX_TOTP_DEVICES) {
@@ -154,6 +168,25 @@ final class AdminAuthStore {
       saveLocked();
       pendingEnroll.remove(username());
       return device;
+    }
+  }
+
+  void removeDevice(String id) throws IOException {
+    if (id == null || id.isBlank()) {
+      throw new IllegalArgumentException("Device id required.");
+    }
+    synchronized (lock) {
+      if (doc.totpDevices == null || doc.totpDevices.isEmpty()) {
+        throw new IllegalArgumentException("Device not found.");
+      }
+      if (doc.totpDevices.size() <= 1) {
+        throw new IllegalStateException("Add another device before removing this one.");
+      }
+      boolean removed = doc.totpDevices.removeIf(d -> id.equals(d.id));
+      if (!removed) {
+        throw new IllegalArgumentException("Device not found.");
+      }
+      saveLocked();
     }
   }
 
@@ -245,6 +278,9 @@ final class AdminAuthStore {
     public String secret;
     public String createdAt;
   }
+
+  /** Device metadata for APIs — no secret. */
+  record TotpDeviceView(String id, String label, String createdAt) {}
 
   record PendingEnroll(String label, String secret, long createdEpochSeconds) {}
 
