@@ -20,10 +20,12 @@ class AdminHttpServerTest {
 
   @TempDir Path stateDir;
   @TempDir Path configDir;
+  @TempDir Path adminDir;
 
   @Test
   void getRootServesHtmlShell() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+            "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       HttpResponse<String> response = get(server, "/");
       assertEquals(200, response.statusCode());
       assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
@@ -34,7 +36,8 @@ class AdminHttpServerTest {
 
   @Test
   void getCssServesStylesheet() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+            "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       HttpResponse<String> response = get(server, "/app.css");
       assertEquals(200, response.statusCode());
       assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/css"));
@@ -44,7 +47,8 @@ class AdminHttpServerTest {
 
   @Test
   void missingAssetIs404() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+            "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       HttpResponse<String> response = get(server, "/no-such-file.js");
       assertEquals(404, response.statusCode());
     }
@@ -52,7 +56,8 @@ class AdminHttpServerTest {
 
   @Test
   void pathTraversalIsRejected() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+            "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       HttpResponse<String> response = get(server, "/%2e%2e/%2e%2e/pom.xml");
       assertEquals(404, response.statusCode());
       assertNull(AdminHttpServer.resolveClasspathResource("/../../pom.xml"));

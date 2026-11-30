@@ -206,13 +206,13 @@ docker compose -f docker/docker-compose.yml logs -f
 docker compose -f docker/docker-compose.yml down
 ```
 
-Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only when you need host-mounted `runtime/` dirs (also keeps `admin-auth.json` across recreate — see §11).
+Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only when you need host-mounted `runtime/` dirs (also keeps `runtime/admin/admin-auth.json` across recreate — see §11).
 
 ## 7. Worker configuration
 
 ### File naming
 
-`runtime/config/<name>.json` → worker name `<name>`.
+`runtime/config/workers/<name>.json` → worker name `<name>`. Non-worker files may live under `runtime/config/` itself; only `workers/` is scanned.
 
 ### Schema
 
@@ -229,7 +229,7 @@ Ephemeral by default (ADR-018). Add `-f docker/docker-compose.persist.yml` only 
 | `enabled` | yes | `true` start/keep; `false` stop |
 | `api_key` | no | If omitted/blank, env cascade is used |
 
-Worker JSON files under `runtime/config/` are gitignored. Fleet admin is the web UI/API ([FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)); do not commit secrets in worker configs.
+Worker JSON files under `runtime/config/workers/` are gitignored. Fleet admin is the web UI/API ([FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md)); do not commit secrets in worker configs.
 
 ### Live updates
 
@@ -278,7 +278,7 @@ Log rotation: active logs at **10 MB**; rotated `*.old.log` older than **30 days
 
 ## 11. Fleet admin (UI)
 
-Workers are managed via the authenticated admin UI/HTTP API over JSON configs and checkouts — [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md), [FLEET-UI.md](./FLEET-UI.md). No Ask admin agent; no fleet-manager meta-agent. The helper still only reacts to `config/*.json` changes (no process kills from the admin path).
+Workers are managed via the authenticated admin UI/HTTP API over JSON configs and checkouts — [FLEET-WORKFLOWS.md](./FLEET-WORKFLOWS.md), [FLEET-UI.md](./FLEET-UI.md). No Ask admin agent; no fleet-manager meta-agent. The helper still only reacts to `config/workers/*.json` changes (no process kills from the admin path).
 
 ### Bind, flags, and env
 
@@ -292,11 +292,12 @@ On a host machine (or the end of a tunnel), keep the default **localhost** bind 
 
 ### Bootstrap credentials and auth file
 
-- Auth lives at `<stateDir>/admin-auth.json` (after `mvn package`, typically `runtime/state/admin-auth.json`).
+- Auth lives at `runtime/admin/admin-auth.json` (sibling of `config/` / `state/` — not under worker state).
 - On first start with no auth file, the process bootstraps username **`admin`** with a default password and sets **must change password**. Change that password on first login, then complete TOTP enroll/verify — both gates must clear before Agents is available. Do not treat the bootstrap password as a long-lived secret.
+- If an older install still has `runtime/state/admin-auth.json`, the helper moves it to `runtime/admin/` once on startup.
 - Gate pages and auth flow: [FLEET-UI.md](./FLEET-UI.md) (Screens / auth map).
 
-**Do not commit** `admin-auth.json`, worker `api_key` values, `docker/.env`, or other secrets. Auth and secrets belong under gitignored runtime state / local env only.
+**Do not commit** `admin-auth.json`, worker `api_key` values, `docker/.env`, or other secrets. Auth belongs under gitignored `runtime/admin/`; worker secrets stay out of `runtime/state/`.
 
 ### Docker: ephemeral auth and persist overlay
 
@@ -306,7 +307,7 @@ Default Compose runtime dirs are **inside the container** (ADR-018). Recreating 
 docker compose -f docker/docker-compose.yml -f docker/docker-compose.persist.yml up --build -d
 ```
 
-That bind-mounts host `runtime/state` (and config/checkout), so console auth survives recreate.
+That bind-mounts host `runtime/admin` (and config/state/checkout), so console auth survives recreate.
 
 ### Console smoke checklist
 

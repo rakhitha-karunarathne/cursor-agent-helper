@@ -22,10 +22,12 @@ class TotpGatesTest {
 
   @TempDir Path stateDir;
   @TempDir Path configDir;
+  @TempDir Path adminDir;
 
   @Test
   void passwordGateBlocksAgentsUntilChangedThenEnrollUnlocks() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       JsonNode login = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"admin\"}", null).body());
       String token = login.path("token").asText();
@@ -61,14 +63,15 @@ class TotpGatesTest {
 
   @Test
   void loginRequiresTotpWhenDeviceEnrolledAndAcceptsAnyDevice() throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword("password123".toCharArray());
     AdminAuthStore.PendingEnroll a = store.beginEnroll("Primary");
     store.confirmEnroll(Totp.generateCode(a.secret(), Instant.now().getEpochSecond() / 30));
     AdminAuthStore.PendingEnroll b = store.beginEnroll("Backup");
     store.confirmEnroll(Totp.generateCode(b.secret(), Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       JsonNode mid = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"password123\"}", null).body());
       assertTrue(mid.path("requiresTotp").asBoolean());

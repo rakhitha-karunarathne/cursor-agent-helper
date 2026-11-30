@@ -9,7 +9,7 @@ UX contract for the authenticated fleet console: **login / password / TOTP** plu
 
 MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops console, not a marketing landing.
 
-**No database.** The UI reads and writes fleet data through the API over JSON files under `runtime/` (`config/*.json`, `state/**`). Do not design screens or flows that assume a DB.
+**No database.** The UI reads and writes fleet data through the API over JSON files under `runtime/` (`config/workers/*.json`, `state/**`). Do not design screens or flows that assume a DB.
 
 ## Auth assumptions
 

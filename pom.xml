@@ -95,7 +95,8 @@
               <target>
                 <mkdir dir="${project.basedir}/runtime/executable"/>
                 <mkdir dir="${project.basedir}/runtime/service"/>
-                <mkdir dir="${project.basedir}/runtime/config"/>
+                <mkdir dir="${project.basedir}/runtime/config/workers"/>
+                <mkdir dir="${project.basedir}/runtime/admin"/>
                 <mkdir dir="${project.basedir}/runtime/state/log"/>
                 <mkdir dir="${project.basedir}/runtime/state/data"/>
                 <mkdir dir="${project.basedir}/runtime/checkout"/>

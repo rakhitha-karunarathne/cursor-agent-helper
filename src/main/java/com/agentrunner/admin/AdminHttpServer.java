@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLConnection;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
@@ -42,14 +43,23 @@ public final class AdminHttpServer implements AutoCloseable {
   public static AdminHttpServer start(
       String bindHost, int port, Path stateDir, Path configDir, Path checkoutDir)
       throws IOException {
+    return start(
+        bindHost, port, stateDir, configDir, checkoutDir, AdminAuthStore.defaultAdminDir(configDir));
+  }
+
+  public static AdminHttpServer start(
+      String bindHost, int port, Path stateDir, Path configDir, Path checkoutDir, Path adminDir)
+      throws IOException {
     Objects.requireNonNull(bindHost, "bindHost");
     Objects.requireNonNull(stateDir, "stateDir");
     Objects.requireNonNull(configDir, "configDir");
     Objects.requireNonNull(checkoutDir, "checkoutDir");
+    Objects.requireNonNull(adminDir, "adminDir");
     if (port < 0 || port > 65535) {
       throw new IllegalArgumentException("port out of range: " + port);
     }
-    AdminAuthStore auth = new AdminAuthStore(stateDir);
+    AdminAuthStore.migrateLegacyAuthFile(stateDir, adminDir);
+    AdminAuthStore auth = new AdminAuthStore(adminDir);
     FleetService fleet = new FleetService(configDir, stateDir, checkoutDir);
     AdminApi api = new AdminApi(auth, fleet);
     InetSocketAddress address = new InetSocketAddress(bindHost, port);
@@ -77,7 +87,9 @@ public final class AdminHttpServer implements AutoCloseable {
   static AdminHttpServer startForTests(
       String bindHost, int port, AdminAuthStore auth, Path configDir, Path checkoutDir)
       throws IOException {
-    Path stateDir = auth.authFile().getParent();
+    // Tests that pre-build auth use a temp admin dir; fleet state is a sibling "state".
+    Path stateDir = auth.authFile().getParent().resolveSibling("state");
+    Files.createDirectories(stateDir);
     AdminApi api = new AdminApi(auth, new FleetService(configDir, stateDir, checkoutDir));
     InetSocketAddress address = new InetSocketAddress(bindHost, port);
     HttpServer http = HttpServer.create(address, 0);

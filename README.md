@@ -18,7 +18,7 @@ Ideal if you want:
 ## Features
 
 ### Config-driven agent lifecycle
-Control each worker with a small JSON file. No custom dashboard required—drop a file into `runtime/config/` and the helper starts the matching Cursor agent worker within about a second.
+Control each worker with a small JSON file. No custom dashboard required—drop a file into `runtime/config/workers/` and the helper starts the matching Cursor agent worker within about a second.
 
 ### Multi-repo My Machines on one host
 Run many workers at once (one per git checkout). Each worker gets its own name, work directory, and isolated data folder so Cursor can route Cloud Agent tool calls to the right machine and repository.
@@ -59,7 +59,7 @@ Operators manage workers through an authenticated admin UI/API over the same JSO
 
 | You do | Helper does |
 |--------|-------------|
-| Add `runtime/config/<name>.json` with `enabled: true` | Starts `agent worker --worker-dir … --name <name>` |
+| Add `runtime/config/workers/<name>.json` with `enabled: true` | Starts `agent worker --worker-dir … --name <name>` |
 | Set `enabled: false` | Stops that worker |
 | Delete the JSON | Stops that worker |
 | Change `work_directory` while enabled | Restarts on the new path |
@@ -122,7 +122,7 @@ mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-By default `config` / `state` / `checkout` stay **inside** the container (lost on remove — including admin auth). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/` dirs. Compose publishes the admin console on host port **7400** (`ADMIN_BIND=0.0.0.0` in-container). Default image uses a **mock** `agent` for demos/tests.
+By default `config` / `admin` / `state` / `checkout` stay **inside** the container (lost on remove — including admin auth). Add `-f docker/docker-compose.persist.yml` to bind-mount host `runtime/` dirs. Compose publishes the admin console on host port **7400** (`ADMIN_BIND=0.0.0.0` in-container). Default image uses a **mock** `agent` for demos/tests.
 
 For real GitHub work (`git` + `gh` with HTTPS token, optional SSH), copy `docker/.env.example` → `docker/.env` and:
 
@@ -136,7 +136,7 @@ See [docs/USAGE.md](docs/USAGE.md) (Docker section) and [ADR-014](docs/DECISIONS
 
 ## Add a worker
 
-1. Copy a template into `runtime/config/<name>.json`.
+1. Copy a template into `runtime/config/workers/<name>.json`.
 2. Point `work_directory` at a **git checkout with a remote**:
 
 ```json

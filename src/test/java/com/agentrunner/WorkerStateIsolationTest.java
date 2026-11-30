@@ -45,6 +45,20 @@ class WorkerStateIsolationTest {
   }
 
   @Test
+  void loadAllIgnoresAdminAuthJsonAtStateRoot() throws Exception {
+    Path stateDir = Files.createDirectories(temp.resolve("state"));
+    StateStore store = new StateStore(stateDir);
+    Files.writeString(
+        stateDir.resolve("admin-auth.json"),
+        "{\"username\":\"admin\",\"mustChangePassword\":true}");
+    store.save(runtime("alpha", "/work/a"));
+
+    Map<String, WorkerRuntime> all = store.loadAll();
+    assertEquals(1, all.size());
+    assertTrue(all.containsKey("alpha"));
+  }
+
+  @Test
   void workerHomesKeepDataAndLogsInSeparateTrees() throws Exception {
     Path stateDir = Files.createDirectories(temp.resolve("state"));
     WorkerLayout layout = new WorkerLayout(stateDir);

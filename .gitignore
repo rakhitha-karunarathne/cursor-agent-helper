@@ -31,6 +31,8 @@ docker/.env
 # Do not version config, logs, state, data, checkouts, or published binaries/scripts.
 runtime/config/**
 !runtime/config/.gitkeep
+!runtime/config/workers/
+!runtime/config/workers/.gitkeep
 
 runtime/checkout/**
 !runtime/checkout/.gitkeep
@@ -40,6 +42,9 @@ runtime/executable/**
 
 runtime/service/**
 !runtime/service/.gitkeep
+
+runtime/admin/**
+!runtime/admin/.gitkeep
 
 runtime/state/**
 !runtime/state/.gitkeep

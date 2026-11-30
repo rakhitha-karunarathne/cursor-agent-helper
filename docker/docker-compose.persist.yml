@@ -8,5 +8,6 @@ services:
   agent-helper:
     volumes:
       - ../runtime/config:/app/runtime/config
+      - ../runtime/admin:/app/runtime/admin
       - ../runtime/state:/app/runtime/state
       - ../runtime/checkout:/app/runtime/checkout

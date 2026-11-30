@@ -22,12 +22,14 @@ class AccountTotpDevicesTest {
 
   @TempDir Path stateDir;
   @TempDir Path configDir;
+  @TempDir Path adminDir;
 
   @Test
   void passwordChangeAnytimeRequiresCurrentPassword() throws Exception {
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       HttpResponse<String> missing = post(server, "/api/auth/password",
           "{\"newPassword\":\"password456\",\"confirmPassword\":\"password456\"}", token);
       assertEquals(400, missing.statusCode());
@@ -55,7 +57,8 @@ class AccountTotpDevicesTest {
 
   @Test
   void forcedPasswordGateStillWorksWithoutCurrentPassword() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       JsonNode login = mapper.readTree(post(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"admin\"}", null).body());
       String token = login.path("token").asText();
@@ -69,13 +72,14 @@ class AccountTotpDevicesTest {
 
   @Test
   void listAddRemoveDevicesAndBlockLast() throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword("password123".toCharArray());
     AdminAuthStore.PendingEnroll primary = store.beginEnroll("Primary");
     String primarySecret = primary.secret();
     store.confirmEnroll(Totp.generateCode(primarySecret, Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       String token = fullLogin(server, "password123", primarySecret);
 
       JsonNode listed = mapper.readTree(get(server, "/api/auth/totp/devices", token).body());
@@ -139,13 +143,14 @@ class AccountTotpDevicesTest {
 
   @Test
   void listDevicesNeverExposesSecretsInJson() throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword("password123".toCharArray());
     AdminAuthStore.PendingEnroll pending = store.beginEnroll("Primary");
     String secret = pending.secret();
     store.confirmEnroll(Totp.generateCode(secret, Instant.now().getEpochSecond() / 30));
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
       String token = fullLogin(server, "password123", secret);
       String body = get(server, "/api/auth/totp/devices", token).body();
       assertFalse(body.contains(secret));
@@ -154,7 +159,7 @@ class AccountTotpDevicesTest {
   }
 
   private String bootstrapClearedSession(String password) throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword(password.toCharArray());
     AdminAuthStore.PendingEnroll pending = store.beginEnroll("Primary");
     store.confirmEnroll(Totp.generateCode(pending.secret(), Instant.now().getEpochSecond() / 30));

@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
- * Fleet admin operations over {@code config/*.json} + {@code state/} + checkout — file/git only.
+ * Fleet admin operations over {@code config/workers/*.json} + {@code state/} + checkout — file/git only.
  */
 final class FleetService {
   private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9._-]+");
@@ -34,6 +34,7 @@ final class FleetService {
   static final int MAX_LOG_TAIL = 5_000;
 
   private final Path configDir;
+  private final Path workersDir;
   private final Path checkoutDir;
   private final Path stateDir;
   private final StateStore state;
@@ -52,6 +53,11 @@ final class FleetService {
     this.stateDir = stateDir.toAbsolutePath().normalize();
     this.state = new StateStore(this.stateDir);
     this.layout = new WorkerLayout(this.stateDir);
+    try {
+      this.workersDir = ConfigLoader.ensureWorkersDir(this.configDir);
+    } catch (IOException e) {
+      throw new IllegalStateException("Failed to create worker config dir under " + this.configDir, e);
+    }
   }
 
   static Path defaultCheckoutDir(Path configDir) {
@@ -64,8 +70,8 @@ final class FleetService {
   }
 
   List<Map<String, Object>> listAgents() throws IOException {
-    Files.createDirectories(configDir);
-    ConfigLoader loader = new ConfigLoader(configDir);
+    Files.createDirectories(workersDir);
+    ConfigLoader loader = new ConfigLoader(workersDir);
     Map<String, WorkerRuntime> runtimes;
     try {
       runtimes = state.loadAll();
@@ -357,7 +363,7 @@ final class FleetService {
   }
 
   private void writeConfigAtomic(Path file, WorkerConfig config) throws IOException {
-    Files.createDirectories(configDir);
+    Files.createDirectories(workersDir);
     Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
     MAPPER.writeValue(tmp.toFile(), config);
     try {
@@ -368,7 +374,7 @@ final class FleetService {
   }
 
   private Path configFile(String name) {
-    return configDir.resolve(name + ".json");
+    return workersDir.resolve(name + ".json");
   }
 
   static String requireValidName(String name) {

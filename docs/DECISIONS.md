@@ -46,10 +46,10 @@
 
 ## ADR-007 — Runtime publish layout
 
-**Status:** Accepted  
+**Status:** Accepted (admin auth path refined)  
 **Context:** Separate build artifacts from ops directories; gitignore secrets/state/checkouts.  
-**Decision:** `runtime/{executable,service,config,state,checkout}`; Maven antrun copies jar + scripts.  
-**Consequences:** Always `mvn package` before install/start after code or script changes.
+**Decision:** `runtime/{executable,service,config,admin,state,checkout}`; Maven antrun copies jar + scripts. Worker JSON lives in `runtime/config/workers/*.json`. Helper-only admin credentials live in `runtime/admin/admin-auth.json` (not under worker `state/`).  
+**Consequences:** Always `mvn package` before install/start after code or script changes. Persist overlay must mount `admin` to keep console auth across Docker recreate.
 
 ## ADR-008 — Log rotation in Java
 
