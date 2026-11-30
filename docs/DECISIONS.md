@@ -127,3 +127,10 @@
 **Context:** Compose previously always bind-mounted `runtime/config`, `state`, and `checkout` to the host. That helps local debugging but is not required: checkouts are disposable working copies of remotes; config/state are JSON the admin UI can recreate.  
 **Decision:** Default `docker/docker-compose.yml` keeps those dirs **inside the container**. Opt in to host mounts with `docker/docker-compose.persist.yml`.  
 **Consequences:** `down`/recreate without persist loses local working copies and worker state; remotes and the helper image remain. Persist overlay restores the old bind-mount behavior.
+
+## ADR-019 — Optional Docker engine access (socket XOR SSH)
+
+**Status:** Accepted  
+**Context:** Agents in Compose may need to start containers; mounting the helper host’s socket is powerful but local-only; remote hosts need SSH.  
+**Decision:** Image ships a Docker **CLI client** only. Two mutually exclusive overlays: `docker-compose.docker-sock.yml` mounts `/var/run/docker.sock`; `docker-compose.docker-ssh.yml` sets `DOCKER_HOST=ssh://…` and mounts `DOCKER_SSH_DIR`. Entrypoint may `ssh-keyscan` the Docker host when the SSH mount is writable.  
+**Consequences:** Default Compose has neither. Socket ≈ root on the helper’s Docker host; SSH controls the remote engine (remote bind-mount paths). Do not stack both overlays.

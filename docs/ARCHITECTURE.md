@@ -96,7 +96,7 @@ Child working directory = `work_directory`.
 |------|-----------------------------|
 | Windows | NSSM service `CursorAgentHelper`, or `run.cmd` foreground |
 | Linux | systemd unit `cursor-agent-helper.service`, or `run.sh` |
-| Docker | `docker/docker-compose.yml` (ephemeral in-container runtime; optional `docker-compose.persist.yml` host mounts) |
+| Docker | `docker/docker-compose.yml` (ephemeral in-container runtime; optional persist / git / docker-sock|docker-ssh overlays) |
 
 `mvn package` publishes jar + `service/*.cmd` + `service/*.sh` + systemd unit into `runtime/`.
 

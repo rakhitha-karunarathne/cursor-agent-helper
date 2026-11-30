@@ -22,12 +22,26 @@
       "skillPath": "skills/method/bmad-agent-pm/SKILL.md",
       "computedHash": "af3f5b3437fd7d0a50e758c64f9b473ca2de9ba0f3151d5650b651bb0c6a217d"
     },
+    "bmad-agent-ux-designer": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/method/bmad-agent-ux-designer/SKILL.md",
+      "computedHash": "059e92e26fe9cdb75354393ff5046631311b8bbc2183a1fa97b908b915bbd429"
+    },
     "bmad-build": {
       "source": "bmad-code-org/BMAD-METHOD",
       "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
       "sourceType": "github",
       "skillPath": "skills/method/bmad-build/SKILL.md",
       "computedHash": "59999cff0ea63fe4b8556779094587d207e85a524b01ed474e1e478fd19be771"
+    },
+    "bmad-facilitate": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "commit": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
+      "sourceType": "github",
+      "skillPath": "skills/core-tools/bmad-facilitate/SKILL.md",
+      "computedHash": "dd92ebdb0976fc9644dd1a84a8de38dd56885ef4b71cb37bb79d611e9837a04b"
     },
     "bmad-project-context": {
       "source": "bmad-code-org/BMAD-METHOD",

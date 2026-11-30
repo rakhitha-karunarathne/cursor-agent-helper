@@ -1,0 +1,11 @@
+# Optional: Docker CLI talks to the host daemon via docker.sock (sibling containers).
+# Do NOT combine with docker-compose.docker-ssh.yml.
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.docker-sock.yml up --build -d
+#
+# Works on Linux and Docker Desktop (Linux VM path). Socket access ≈ root on the Docker host.
+
+services:
+  agent-helper:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
