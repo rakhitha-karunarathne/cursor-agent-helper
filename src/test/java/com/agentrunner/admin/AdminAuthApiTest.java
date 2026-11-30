@@ -22,11 +22,14 @@ class AdminAuthApiTest {
 
   @TempDir Path stateDir;
   @TempDir Path configDir;
+  @TempDir Path adminDir;
 
   @Test
   void bootstrapCreatesAuthFileAndLoginIssuesJwt() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir)) {
-      assertTrue(Files.isRegularFile(stateDir.resolve(AdminAuthStore.AUTH_FILE_NAME)));
+    try (AdminHttpServer server = AdminHttpServer.start(
+        "127.0.0.1", 0, stateDir, configDir, FleetService.defaultCheckoutDir(configDir), adminDir)) {
+      assertTrue(Files.isRegularFile(adminDir.resolve(AdminAuthStore.AUTH_FILE_NAME)));
+      assertFalse(Files.exists(stateDir.resolve(AdminAuthStore.AUTH_FILE_NAME)));
 
       HttpResponse<String> bad = postJson(server, "/api/auth/login",
           "{\"username\":\"admin\",\"password\":\"wrong\"}");
@@ -56,7 +59,7 @@ class AdminAuthApiTest {
 
   @Test
   void jwtRejectsTamperedToken() throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     String token = store.jwt().issue("admin", true, true, 60);
     String tampered = token.substring(0, token.length() - 2) + "aa";
     assertFalse(store.jwt().verify(tampered).isPresent());
@@ -65,8 +68,8 @@ class AdminAuthApiTest {
 
   @Test
   void passwordNeverStoredInPlaintext() throws Exception {
-    new AdminAuthStore(stateDir);
-    String raw = Files.readString(stateDir.resolve(AdminAuthStore.AUTH_FILE_NAME));
+    new AdminAuthStore(adminDir);
+    String raw = Files.readString(adminDir.resolve(AdminAuthStore.AUTH_FILE_NAME));
     assertFalse(raw.contains("\"password\""));
     assertFalse(raw.contains(": admin\n") && raw.contains("password"));
     assertTrue(raw.contains("passwordHash"));

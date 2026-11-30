@@ -5,9 +5,9 @@
 
 Shared operations for managing **worker** agents under `runtime/`. The only admin front is the authenticated HTTP API + web UI. There is no Ask/prompt admin agent and no fleet-manager meta-agent — every configured agent is a normal worker bound to a checkout (or other work directory).
 
-All ops use these workflow IDs and the same file/git mutation path. None invent parallel ops. None kill OS processes — the helper reconciles `config/*.json` (~400 ms debounce).
+All ops use these workflow IDs and the same file/git mutation path. None invent parallel ops. None kill OS processes — the helper reconciles `config/workers/*.json` (~400 ms debounce).
 
-**No database.** Fleet configuration and runtime status are JSON files only (`runtime/config/*.json`, `runtime/state/**`). Do not introduce SQLite or another DB for fleet ops.
+**No database.** Fleet configuration and runtime status are JSON files only (`runtime/config/workers/*.json`, `runtime/state/**`). Do not introduce SQLite or another DB for fleet ops.
 
 ## Front
 
@@ -57,7 +57,7 @@ Editable via `fleet.edit`: `enabled`, `work_directory`, `api_key` (write-only). 
 
 **Steps:**
 
-1. Scan `runtime/config/*.json`.
+1. Scan `runtime/config/workers/*.json`.
 2. For each file, read `work_directory`, `enabled`; set `hasApiKey` if `api_key` is non-empty (do not return the key).
 3. Join `runtime/state/index.json` when present to set `running` (PID / known running entry).
 

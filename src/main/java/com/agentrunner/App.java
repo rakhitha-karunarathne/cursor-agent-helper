@@ -35,7 +35,9 @@ public final class App {
         + " port=" + parsed.adminPort());
     LOG.info(() -> "workerOsUser=" + (parsed.workerOsUser() == null ? "(none)" : parsed.workerOsUser()));
 
-    ConfigLoader configs = new ConfigLoader(configDir);
+    Path workersDir = ConfigLoader.ensureWorkersDir(configDir);
+    LOG.info(() -> "workersDir=" + workersDir);
+    ConfigLoader configs = new ConfigLoader(workersDir);
     StateStore state = new StateStore(stateDir);
     ProcessController processes = new ProcessController(
         parsed.agentCommand(), stateDir, parsed.workerOsUser());
@@ -55,7 +57,7 @@ public final class App {
       }
 
       orchestrator.bootstrap();
-      try (ConfigWatcher watcher = new ConfigWatcher(configDir, orchestrator, processes.logRotator())) {
+      try (ConfigWatcher watcher = new ConfigWatcher(workersDir, orchestrator, processes.logRotator())) {
         if (parsed.interactive()) {
           runInteractive(watcher, orchestrator, stopped, parsed.healthCheckSeconds());
         } else {
@@ -166,7 +168,7 @@ public final class App {
           java -jar agent-runner.jar --config-dir <dir> --state-dir <dir> [options]
 
         Options:
-          --config-dir <dir>     Folder of worker JSON files (required)
+          --config-dir <dir>     Config root (worker JSON under <dir>/workers; required)
           --state-dir <dir>      Folder for per-worker state (required)
           --log-dir <dir>        Ignored (logs live under <state-dir>/<name>/); kept for old scripts
           --agent-command <cmd>  Cursor agent CLI (default: agent)
@@ -200,7 +202,8 @@ public final class App {
           runtime/executable/agent-runner.jar
           runtime/service/*.cmd     Windows: NSSM install/start/stop + run.cmd
           runtime/service/*.sh      Linux: systemd install/start/stop + run.sh
-          runtime/config/*.json
+          runtime/config/workers/*.json
+          runtime/admin/admin-auth.json
           runtime/state/<name>/…
           runtime/checkout/
 

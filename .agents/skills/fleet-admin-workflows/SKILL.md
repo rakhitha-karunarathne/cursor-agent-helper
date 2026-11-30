@@ -29,7 +29,7 @@ the canonical docs — do not invent parallel operations or a second mutation mo
 ## Rules for implementers
 
 - **No database** — configuration and status are JSON files under `runtime/`
-  (`config/*.json`, `state/**`) plus git checkouts.
+  (`config/workers/*.json`, `state/**`) plus git checkouts.
 - Mutation path is file/git under `runtime/` only; never kill OS processes for
   fleet control.
 - Never return `api_key` values; expose `hasApiKey` only.

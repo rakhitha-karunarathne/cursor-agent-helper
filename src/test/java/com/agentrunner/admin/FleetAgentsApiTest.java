@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.agentrunner.ConfigLoader;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -28,11 +29,18 @@ class FleetAgentsApiTest {
   @TempDir Path stateDir;
   @TempDir Path configDir;
   @TempDir Path checkoutDir;
+  @TempDir Path adminDir;
   @TempDir Path gitFixtureRoot;
+
+  private Path workerJson(String fileName) throws Exception {
+    Path workers = ConfigLoader.workersDir(configDir);
+    Files.createDirectories(workers);
+    return workers.resolve(fileName);
+  }
 
   @Test
   void agentsRequireJwt() throws Exception {
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       assertEquals(401, get(server, "/api/agents", null).statusCode());
       assertEquals(401, patch(server, "/api/agents/demo", "{\"enabled\":false}", null).statusCode());
       assertEquals(401, delete(server, "/api/agents/demo?deleteCheckout=false", null).statusCode());
@@ -44,14 +52,14 @@ class FleetAgentsApiTest {
 
   @Test
   void listShapeHasApiKeyBoolNeverExposesKeyAndPatchEnabled() throws Exception {
-    Files.writeString(configDir.resolve("alpha.json"), """
+    Files.writeString(workerJson("alpha.json"), """
         {
           "work_directory": "D:/work/alpha",
           "enabled": true,
           "api_key": "secret-should-not-leak"
         }
         """);
-    Files.writeString(configDir.resolve("beta.json"), """
+    Files.writeString(workerJson("beta.json"), """
         {
           "work_directory": "D:/work/beta",
           "enabled": false
@@ -76,7 +84,7 @@ class FleetAgentsApiTest {
 
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       HttpResponse<String> list = get(server, "/api/agents", token);
       assertEquals(200, list.statusCode());
       JsonNode body = mapper.readTree(list.body());
@@ -106,7 +114,7 @@ class FleetAgentsApiTest {
       assertTrue(patchBody.path("hasApiKey").asBoolean());
       assertFalse(patched.body().contains("secret-should-not-leak"));
 
-      String onDisk = Files.readString(configDir.resolve("alpha.json"));
+      String onDisk = Files.readString(workerJson("alpha.json"));
       assertTrue(onDisk.contains("\"enabled\" : false") || onDisk.contains("\"enabled\": false")
           || onDisk.contains("\"enabled\":false"));
       assertTrue(onDisk.contains("secret-should-not-leak"));
@@ -122,7 +130,7 @@ class FleetAgentsApiTest {
     String token = bootstrapClearedSession("password123");
     String gitUrl = remote.toAbsolutePath().toString().replace('\\', '/');
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       String bodyJson = mapper.createObjectNode()
           .put("name", "acme-api")
           .put("gitUrl", gitUrl)
@@ -145,7 +153,7 @@ class FleetAgentsApiTest {
       assertTrue(Files.isDirectory(checkout.resolve(".git")) || Files.isDirectory(checkout));
       assertTrue(Files.isRegularFile(checkout.resolve("README.md")));
 
-      String onDisk = Files.readString(configDir.resolve("acme-api.json"));
+      String onDisk = Files.readString(workerJson("acme-api.json"));
       assertTrue(onDisk.contains("secret-create-key"));
       assertTrue(onDisk.contains("\"enabled\"") && onDisk.contains("true"));
     }
@@ -153,7 +161,7 @@ class FleetAgentsApiTest {
 
   @Test
   void patchAllowsFieldsRefusesRenameEmptyApiKeyUnchanged() throws Exception {
-    Files.writeString(configDir.resolve("gamma.json"), """
+    Files.writeString(workerJson("gamma.json"), """
         {
           "work_directory": "D:/work/gamma",
           "enabled": true,
@@ -162,7 +170,7 @@ class FleetAgentsApiTest {
         """);
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       String patchJson = mapper.createObjectNode()
           .put("enabled", false)
           .put("workDirectory", "D:/work/gamma-moved")
@@ -179,7 +187,7 @@ class FleetAgentsApiTest {
       assertFalse(body.has("api_key"));
       assertFalse(patched.body().contains("keep-me-secret"));
 
-      String onDisk = Files.readString(configDir.resolve("gamma.json"));
+      String onDisk = Files.readString(workerJson("gamma.json"));
       assertTrue(onDisk.contains("keep-me-secret"));
       assertTrue(onDisk.contains("gamma-moved"));
 
@@ -194,7 +202,7 @@ class FleetAgentsApiTest {
       assertTrue(snakeBody.path("hasApiKey").asBoolean());
       assertFalse(snakePatched.body().contains("new-secret-key"));
       assertFalse(snakePatched.body().contains("keep-me-secret"));
-      String afterKey = Files.readString(configDir.resolve("gamma.json"));
+      String afterKey = Files.readString(workerJson("gamma.json"));
       assertTrue(afterKey.contains("new-secret-key"));
       assertFalse(afterKey.contains("keep-me-secret"));
 
@@ -216,7 +224,7 @@ class FleetAgentsApiTest {
     Path inside = checkoutDir.resolve("boxed");
     Files.createDirectories(inside);
     Files.writeString(inside.resolve("marker.txt"), "keep-or-delete\n");
-    Files.writeString(configDir.resolve("boxed.json"), """
+    Files.writeString(workerJson("boxed.json"), """
         {
           "work_directory": "%s",
           "enabled": true,
@@ -227,7 +235,7 @@ class FleetAgentsApiTest {
     Path outside = gitFixtureRoot.resolve("outside-work");
     Files.createDirectories(outside);
     Files.writeString(outside.resolve("stay.txt"), "must-remain\n");
-    Files.writeString(configDir.resolve("loose.json"), """
+    Files.writeString(workerJson("loose.json"), """
         {
           "work_directory": "%s",
           "enabled": true
@@ -236,12 +244,12 @@ class FleetAgentsApiTest {
 
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       HttpResponse<String> refuse = delete(server, "/api/agents/loose?deleteCheckout=true", token);
       assertEquals(400, refuse.statusCode(), refuse.body());
       assertTrue(refuse.body().toLowerCase().contains("checkout")
           || refuse.body().toLowerCase().contains("refuse"));
-      assertTrue(Files.isRegularFile(configDir.resolve("loose.json")));
+      assertTrue(Files.isRegularFile(workerJson("loose.json")));
       assertTrue(Files.isRegularFile(outside.resolve("stay.txt")));
 
       HttpResponse<String> dropLoose = delete(server, "/api/agents/loose?deleteCheckout=false", token);
@@ -250,7 +258,7 @@ class FleetAgentsApiTest {
       assertEquals("loose", looseBody.path("name").asText());
       assertTrue(looseBody.path("configRemoved").asBoolean());
       assertFalse(looseBody.path("checkoutDeleted").asBoolean());
-      assertFalse(Files.exists(configDir.resolve("loose.json")));
+      assertFalse(Files.exists(workerJson("loose.json")));
       assertTrue(Files.isRegularFile(outside.resolve("stay.txt")));
 
       HttpResponse<String> dropBoxed = delete(server, "/api/agents/boxed?deleteCheckout=true", token);
@@ -260,7 +268,7 @@ class FleetAgentsApiTest {
       assertTrue(boxedBody.path("checkoutDeleted").asBoolean());
       assertFalse(boxedBody.has("apiKey"));
       assertFalse(dropBoxed.body().contains("boxed-secret"));
-      assertFalse(Files.exists(configDir.resolve("boxed.json")));
+      assertFalse(Files.exists(workerJson("boxed.json")));
       assertFalse(Files.exists(inside));
     }
   }
@@ -283,8 +291,8 @@ class FleetAgentsApiTest {
 
     String token = bootstrapClearedSession("password123");
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
-      // Path tricks / ".." home escape → 400 (never read outside state/<sanitized-name>/).
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
+      // Path tricks / ".." home escape ? 400 (never read outside state/<sanitized-name>/).
       HttpResponse<String> nameDotDot = get(server, "/api/agents/../logs?stream=out", token);
       assertEquals(400, nameDotDot.statusCode(), nameDotDot.body());
       assertTrue(nameDotDot.body().toLowerCase().contains("escape")
@@ -338,7 +346,7 @@ class FleetAgentsApiTest {
     String token = bootstrapClearedSession("password123");
     String gitUrl = remote.toAbsolutePath().toString().replace('\\', '/');
 
-    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir)) {
+    try (AdminHttpServer server = AdminHttpServer.start("127.0.0.1", 0, stateDir, configDir, checkoutDir, adminDir)) {
       String ok = mapper.createObjectNode()
           .put("name", "worker-one")
           .put("gitUrl", gitUrl)
@@ -356,7 +364,7 @@ class FleetAgentsApiTest {
       HttpResponse<String> invalid = post(server, "/api/agents", badName, token);
       assertEquals(400, invalid.statusCode(), invalid.body());
       assertTrue(invalid.body().toLowerCase().contains("invalid"));
-      assertFalse(Files.exists(configDir.resolve("bad name!.json")));
+      assertFalse(Files.exists(workerJson("bad name!.json")));
     }
   }
 
@@ -391,7 +399,7 @@ class FleetAgentsApiTest {
   }
 
   private String bootstrapClearedSession(String password) throws Exception {
-    AdminAuthStore store = new AdminAuthStore(stateDir);
+    AdminAuthStore store = new AdminAuthStore(adminDir);
     store.changePassword(password.toCharArray());
     AdminAuthStore.PendingEnroll pending = store.beginEnroll("Primary");
     store.confirmEnroll(Totp.generateCode(pending.secret(), Instant.now().getEpochSecond() / 30));

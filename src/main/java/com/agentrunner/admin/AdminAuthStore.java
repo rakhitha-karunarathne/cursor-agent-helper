@@ -18,7 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
-/** File-backed admin credentials under {@code <stateDir>/admin-auth.json}. */
+/** File-backed admin credentials under {@code <adminDir>/admin-auth.json}. */
 final class AdminAuthStore {
   private static final Logger LOG = Logger.getLogger(AdminAuthStore.class.getName());
   static final String DEFAULT_USERNAME = "admin";
@@ -37,10 +37,29 @@ final class AdminAuthStore {
   /** Pending enroll secrets keyed by username (single-admin; overwritten on restart). */
   private final ConcurrentHashMap<String, PendingEnroll> pendingEnroll = new ConcurrentHashMap<>();
 
-  AdminAuthStore(Path stateDir) throws IOException {
-    Objects.requireNonNull(stateDir, "stateDir");
-    Files.createDirectories(stateDir);
-    this.authFile = stateDir.resolve(AUTH_FILE_NAME).toAbsolutePath().normalize();
+  /** Sibling of {@code config/}: {@code runtime/admin}. */
+  static Path defaultAdminDir(Path configDir) {
+    Path abs = configDir.toAbsolutePath().normalize();
+    Path parent = abs.getParent();
+    return parent == null ? abs.resolveSibling("admin") : parent.resolve("admin");
+  }
+
+  /** One-shot move from legacy {@code state/admin-auth.json}. */
+  static void migrateLegacyAuthFile(Path stateDir, Path adminDir) throws IOException {
+    Path legacy = stateDir.resolve(AUTH_FILE_NAME);
+    Path target = adminDir.resolve(AUTH_FILE_NAME).toAbsolutePath().normalize();
+    if (!Files.isRegularFile(legacy) || Files.exists(target)) {
+      return;
+    }
+    Files.createDirectories(adminDir);
+    Files.move(legacy, target);
+    LOG.info(() -> "Moved admin auth from " + legacy + " to " + target);
+  }
+
+  AdminAuthStore(Path adminDir) throws IOException {
+    Objects.requireNonNull(adminDir, "adminDir");
+    Files.createDirectories(adminDir);
+    this.authFile = adminDir.resolve(AUTH_FILE_NAME).toAbsolutePath().normalize();
     loadOrBootstrap();
   }
 

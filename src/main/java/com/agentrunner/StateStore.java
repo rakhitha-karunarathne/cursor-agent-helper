@@ -33,17 +33,29 @@ public final class StateStore {
         if (Files.isDirectory(entry)) {
           Path workerJson = entry.resolve("worker.json");
           if (Files.isRegularFile(workerJson)) {
-            WorkerRuntime runtime = Json.MAPPER.readValue(workerJson.toFile(), WorkerRuntime.class);
-            out.put(runtime.name(), runtime);
+            putIfNamed(out, Json.MAPPER.readValue(workerJson.toFile(), WorkerRuntime.class));
           }
-        } else if (fileName.endsWith(".json") && !fileName.equals("index.json")) {
+        } else if (isLegacyWorkerJson(fileName)) {
           // Legacy: state/<name>.json
-          WorkerRuntime runtime = Json.MAPPER.readValue(entry.toFile(), WorkerRuntime.class);
-          out.putIfAbsent(runtime.name(), runtime);
+          putIfNamed(out, Json.MAPPER.readValue(entry.toFile(), WorkerRuntime.class));
         }
       }
     }
     return out;
+  }
+
+  private static boolean isLegacyWorkerJson(String fileName) {
+    // Skip index + admin auth (same state root; not worker runtime).
+    return fileName.endsWith(".json")
+        && !fileName.equals("index.json")
+        && !fileName.equals("admin-auth.json");
+  }
+
+  private static void putIfNamed(Map<String, WorkerRuntime> out, WorkerRuntime runtime) {
+    if (runtime.name() == null || runtime.name().isBlank()) {
+      return;
+    }
+    out.putIfAbsent(runtime.name(), runtime);
   }
 
   public Optional<WorkerRuntime> load(String name) throws IOException {

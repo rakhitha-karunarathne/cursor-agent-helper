@@ -6,7 +6,7 @@
 
 ```
 ┌─────────────────────┐     JSON create/edit/delete      ┌──────────────────────┐
-│ Fleet admin UI/API  │ ───────────────────────────────► │ runtime/config/*.json │
+│ Fleet admin UI/API  │ ───────────────────────────────► │ runtime/config/workers/*.json │
 │ (authenticated)     │      + git clone under checkout/ └──────────┬───────────┘
 └─────────────────────┘                                              │
                                                                      ▼

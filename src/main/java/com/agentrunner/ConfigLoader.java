@@ -5,19 +5,50 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
+/**
+ * Loads worker JSON from a directory (normally {@code <config-dir>/workers}).
+ */
 public final class ConfigLoader {
-  private final Path configDir;
+  private static final Logger LOG = Logger.getLogger(ConfigLoader.class.getName());
 
-  public ConfigLoader(Path configDir) {
-    this.configDir = configDir;
+  /** Subdirectory of {@code --config-dir} that holds worker {@code *.json} files. */
+  public static final String WORKERS_SUBDIR = "workers";
+
+  private final Path workersDir;
+
+  public ConfigLoader(Path workersDir) {
+    this.workersDir = workersDir;
+  }
+
+  public static Path workersDir(Path configDir) {
+    return configDir.resolve(WORKERS_SUBDIR);
+  }
+
+  /** Ensures {@code workers/} exists; leaves other files under {@code configDir} alone. */
+  public static Path ensureWorkersDir(Path configDir) throws IOException {
+    Path workers = workersDir(configDir);
+    Files.createDirectories(workers);
+    if (!Files.isDirectory(configDir)) {
+      return workers;
+    }
+    try (Stream<Path> entries = Files.list(configDir)) {
+      for (Path entry : entries.toList()) {
+        if (isWorkerFile(entry)) {
+          LOG.warning(() -> "Ignoring " + entry.getFileName()
+              + " at config root; worker JSON belongs in " + WORKERS_SUBDIR + "/");
+        }
+      }
+    }
+    return workers;
   }
 
   public Map<String, LoadedConfig> loadAll() throws IOException {
-    Files.createDirectories(configDir);
+    Files.createDirectories(workersDir);
     Map<String, LoadedConfig> out = new LinkedHashMap<>();
-    try (Stream<Path> files = Files.list(configDir)) {
+    try (Stream<Path> files = Files.list(workersDir)) {
       for (Path file : files.filter(ConfigLoader::isWorkerFile).sorted().toList()) {
         String name = workerName(file);
         WorkerConfig config = Json.MAPPER.readValue(file.toFile(), WorkerConfig.class);
