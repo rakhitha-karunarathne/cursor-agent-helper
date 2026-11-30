@@ -1,0 +1,22 @@
+# GitHub-enabled override (HTTPS token primary; optional SSH mount).
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml --env-file docker/.env up --build -d
+#
+# Copy docker/.env.example → docker/.env and fill secrets (never commit .env).
+#
+# Optional SSH alternate — add under volumes (Windows Docker Desktop example):
+#   - C:/Users/You/.ssh:/root/.ssh:ro
+# Or set compose project with an extra override that mounts ${GIT_SSH_DIR}.
+
+services:
+  agent-helper:
+    environment:
+      GH_TOKEN: ${GH_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GIT_AUTHOR_NAME: ${GIT_AUTHOR_NAME:-}
+      GIT_AUTHOR_EMAIL: ${GIT_AUTHOR_EMAIL:-}
+      GIT_COMMITTER_NAME: ${GIT_COMMITTER_NAME:-}
+      GIT_COMMITTER_EMAIL: ${GIT_COMMITTER_EMAIL:-}
+      CURSOR_AGENT_HELPER_API_KEY: ${CURSOR_AGENT_HELPER_API_KEY:-}
+      # Prefer a real Cursor agent for production; mock stays on the base compose file.
+      AGENT_COMMAND: ${AGENT_COMMAND:-agent}

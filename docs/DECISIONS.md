@@ -92,3 +92,10 @@
 **Context:** Primary development host is Windows with Docker Desktop; Linux tests must not require a real Cursor CLI in CI.  
 **Decision:** `scripts/test-linux.sh` builds `docker/Dockerfile` and runs `mvn test` with `RUN_LINUX_SMOKE=1`. `docker/mock-agent.sh` stands in for the CLI. OS-specific unit tests use `@EnabledOnOs`.  
 **Consequences:** Production Compose deployments must replace `AGENT_COMMAND` / image contents with a real Cursor agent binary and API key.
+
+## ADR-014 — Docker GitHub auth (HTTPS primary, SSH alternate)
+
+**Status:** Accepted  
+**Context:** Agents and fleet-manager inside Docker need to clone/pull/commit/push and run GitHub CLI tasks without interactive login.  
+**Decision:** Image installs `git` + `gh`. Entrypoint (`docker/entrypoint-git.sh`) wires `GH_TOKEN` / `GITHUB_TOKEN` into a git credential helper + `.netrc`, sets commit identity from env, and prepares mounted `/root/.ssh` when present. Base Compose stays mock-safe; `docker-compose.git.yml` enables tokens/`AGENT_COMMAND=agent`; `docker-compose.git-ssh.yml` mounts SSH keys.  
+**Consequences:** Operators must supply a PAT (or SSH keys) and never bake secrets into the image. Classic PATs need `repo` (and more for Actions); fine-grained tokens need Contents + Pull requests as required. Mock demos need no GitHub credentials.

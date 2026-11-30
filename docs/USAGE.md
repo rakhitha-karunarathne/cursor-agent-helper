@@ -99,16 +99,46 @@ Put `CURSOR_AGENT_HELPER_API_KEY=…` in `runtime/service/env.file` for unattend
 
 ## 5. Docker Compose
 
+### Demo / tests (mock agent, no GitHub secrets)
+
 ```bash
 mvn package
 docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-- Image: Eclipse Temurin 21 + Git + Maven  
-- Default `AGENT_COMMAND=mock-agent` (see `docker/mock-agent.sh`) for safe demos/tests  
+- Image: Eclipse Temurin 21 + `git` + `gh` + Maven  
+- Default `AGENT_COMMAND=mock-agent` (see `docker/mock-agent.sh`)  
 - Mounts: `runtime/config`, `runtime/state`, `runtime/checkout`  
 
-For a real Cursor CLI in the container, rebuild with that binary on `PATH` and set `AGENT_COMMAND` / API key in Compose env.
+### GitHub-enabled (HTTPS token primary)
+
+1. Copy `docker/.env.example` → `docker/.env` and set `GH_TOKEN`, `GIT_AUTHOR_*`, and `CURSOR_AGENT_HELPER_API_KEY`.
+2. Put a real Cursor `agent` on the image `PATH` (or set `AGENT_COMMAND` to its path).
+3. Start with the git override:
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml --env-file docker/.env up --build -d
+```
+
+The entrypoint configures HTTPS auth for `github.com` / `gist.github.com` and exports `GH_TOKEN` for `gh`. Classic PATs need at least `repo`; fine-grained tokens need Contents (and Pull requests if you use `gh pr`).
+
+### Optional SSH keys
+
+```bash
+# GIT_SSH_DIR must contain a private key and preferably known_hosts
+# Windows Docker Desktop example: GIT_SSH_DIR=C:/Users/You/.ssh
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml -f docker/docker-compose.git-ssh.yml --env-file docker/.env up -d
+```
+
+Use `git@github.com:…` remotes when relying on SSH. HTTPS remotes still use the token if set.
+
+### Verify GitHub tools in a running container
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml exec agent-helper git --version
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml exec agent-helper gh --version
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.git.yml exec agent-helper gh auth status
+```
 
 Stop:
 
