@@ -1,10 +1,57 @@
-# cursor-agent-helper
+# Cursor Agent Helper
 
-Config-driven supervisor for [Cursor My Machines](https://cursor.com/docs/cloud-agent/self-hosted/my-machines) workers on Windows.
+**Run and manage multiple Cursor My Machines (self-hosted) agents on Windows from simple JSON config files.**
 
-Drop a JSON file into `runtime/config/`, and **CursorAgentHelper** starts an `agent worker` for that checkout. Edit or delete the file to stop it. Run in the foreground for debugging, or as an NSSM Windows service.
+Cursor Agent Helper is an open-source Windows supervisor for the Cursor Agent CLI. It watches a config folder, starts one `agent worker` per enabled project checkout, and stops workers when you disable or delete their config. Use it to keep several local repositories online for Cursor Cloud Agents / My Machines without opening a terminal for each worker by hand.
 
-## What it does
+Ideal if you want:
+
+- **Multiple Cursor self-hosted workers** on one PC or build machine  
+- **File-based control** (add JSON → start agent; flip `enabled` → stop)  
+- A **Windows service** (NSSM) or an interactive foreground process  
+- Clear **logs and state** for debugging which agents are running  
+
+> Official Cursor docs: [My Machines (self-hosted workers)](https://cursor.com/docs/cloud-agent/self-hosted/my-machines)
+
+---
+
+## Features
+
+### Config-driven agent lifecycle
+Control each worker with a small JSON file. No custom dashboard required—drop a file into `runtime/config/` and the helper starts the matching Cursor agent worker within about a second.
+
+### Multi-repo My Machines on one host
+Run many workers at once (one per git checkout). Each worker gets its own name, work directory, and isolated data folder so Cursor can route Cloud Agent tool calls to the right machine and repository.
+
+### Live start, stop, and restart
+- **Start** — create or enable a config (`enabled: true`)  
+- **Stop** — set `enabled: false` or delete the file  
+- **Restart on path change** — update `work_directory` and the old process is replaced  
+
+### Windows service or interactive CLI
+Install as the **CursorAgentHelper** NSSM service for unattended use, or run `run.cmd` in the foreground. In interactive mode, type **`exit`** to shut down every worker cleanly (Ctrl+C works too).
+
+### Safe shutdown
+Stopping the helper (service stop, `exit`, or Ctrl+C) terminates **all** managed agent processes—not just the Java supervisor.
+
+### Auth that fits automation
+Supports per-worker `api_key`, or environment variables `CURSOR_AGENT_HELPER_API_KEY` / `CURSOR_API_KEY`. Secrets are not written into state files.
+
+### Built for the My Machines picker
+Workers are started with `--worker-dir` on real git checkouts and Git on PATH so remotes register correctly. That keeps machines selectable in Cursor’s remote picker instead of grayed out with an empty repo list.
+
+### Human-readable state and rotating logs
+Inspect `runtime/state/index.json` for running PIDs and paths. Per-worker stdout/stderr logs rotate at 10 MB and old rotated files are cleaned up after 30 days.
+
+### Fleet-manager skill (optional)
+A dedicated worker can live in `runtime/` and, via the fleet-manager skill, checkout repos and create/enable/disable agent configs by editing files only—without killing processes itself.
+
+### Maven publish into a clear runtime layout
+`mvn package` builds a shaded JAR and copies service scripts into `runtime/` so install/run paths stay stable and operational data stays out of git.
+
+---
+
+## How it works
 
 | You do | Helper does |
 |--------|-------------|
@@ -14,14 +61,18 @@ Drop a JSON file into `runtime/config/`, and **CursorAgentHelper** starts an `ag
 | Change `work_directory` while enabled | Restarts on the new path |
 | Stop the helper (`exit`, Ctrl+C, or `stop.cmd`) | Stops **all** workers |
 
+---
+
 ## Prerequisites
 
 - **JDK 21+** and **Maven 3.9+**
 - **Cursor Agent CLI** (`agent`) — usually `%LOCALAPPDATA%\cursor-agent`
-- **Git for Windows** (workers register remotes for the My Machines picker)
+- **Git for Windows** (needed so My Machines can see each worker’s git remote)
 - **NSSM** (only if installing as a Windows service)
-- Auth: personal Cursor API key recommended for service/Local System  
+- A **personal Cursor API key** recommended when running as Local System  
   (`CURSOR_AGENT_HELPER_API_KEY` or `CURSOR_API_KEY`, or per-worker `api_key`)
+
+---
 
 ## Quick start (foreground)
 
@@ -31,7 +82,7 @@ cd runtime\service
 run.cmd
 ```
 
-Type `exit` and press Enter to stop all workers and quit (Ctrl+C also works).
+Type `exit` and press Enter to stop all workers and quit.
 
 ## Quick start (Windows service)
 
@@ -52,6 +103,8 @@ start.cmd
 | `uninstall.cmd` | Remove service |
 | `run.cmd` | Foreground / interactive (no NSSM) |
 
+---
+
 ## Add a worker
 
 1. Copy a template:
@@ -60,7 +113,7 @@ start.cmd
 copy templates\worker.example.json runtime\config\my-repo.json
 ```
 
-2. Edit `work_directory` to a **git checkout** (must have a remote — otherwise My Machines shows the worker grayed with `repos: []`):
+2. Point `work_directory` at a **git checkout with a remote** (required for a selectable My Machines entry):
 
 ```json
 {
@@ -69,16 +122,18 @@ copy templates\worker.example.json runtime\config\my-repo.json
 }
 ```
 
-3. Filename without `.json` is the worker name (`my-repo.json` → `my-repo`).
+3. The filename without `.json` is the worker name (`my-repo.json` → `my-repo`).
 
-Within about a second the helper starts the worker. Check:
+Check status:
 
 - `runtime\state\index.json`
 - `runtime\state\log\<name>.out.log`
 
-Only `runtime/config/fleet-manager.json` is version-controlled. Other worker JSON files stay local.
+Only `runtime/config/fleet-manager.json` is version-controlled. Other worker JSON files stay local (gitignored).
 
-## Auth
+---
+
+## Authentication
 
 Resolution order:
 
@@ -86,9 +141,11 @@ Resolution order:
 2. `CURSOR_AGENT_HELPER_API_KEY`
 3. `CURSOR_API_KEY`
 
-The resolved key is passed to the child as `CURSOR_API_KEY` and is **never** written to state files.
+The helper passes the resolved key to the worker as `CURSOR_API_KEY` and never stores the secret in state.
 
-## Layout
+---
+
+## Project layout
 
 ```
 cursor-agent-helper/
@@ -106,17 +163,21 @@ cursor-agent-helper/
 └── _bmad-output/           # Design / architecture notes
 ```
 
-`mvn package` publishes the shaded jar to `runtime/executable/agent-runner.jar` and copies `service/*.cmd` → `runtime/service/`.
+---
 
-## Fleet manager
+## Documentation
 
-`runtime/config/fleet-manager.json` points a worker at `runtime/`. Its skill (`.agents/skills/fleet-manager`) can checkout repos under `runtime/checkout/` and create/enable/disable worker configs by editing files only — it does not kill processes itself.
+- **[Usage guide](docs/USAGE.md)** — configs, auth, service ops, troubleshooting, My Machines picker  
+- `_bmad-output/project-knowledge/` — architecture overview  
+- `_bmad-output/design/` — design narrative and decision records  
 
-## Docs
+---
 
-- **[Usage guide](docs/USAGE.md)** — configs, auth, service ops, troubleshooting, My Machines picker
-- `_bmad-output/project-knowledge/` — architecture scan
-- `_bmad-output/design/` — narrative and ADRs
+## Keywords
+
+Cursor Agent Helper · Cursor My Machines · self-hosted Cursor agents · Windows agent worker manager · JSON config agent supervisor · NSSM Cursor service · multi-repo Cursor Cloud Agents · `agent worker` automation
+
+---
 
 ## License
 
