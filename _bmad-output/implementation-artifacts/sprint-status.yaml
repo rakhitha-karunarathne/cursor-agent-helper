@@ -15,7 +15,8 @@ development_status:
   1-9-console-docker-usage: done
   epic-1-retrospective: backlog
 
-  epic-2: backlog
-  2-1-cloudflare-tunnel: backlog
-  2-2-worker-os-principal: backlog
+  epic-2: done
+  # Operator owns tunnel setup; product stays localhost-first until docs are wanted.
+  2-1-cloudflare-tunnel: deferred
+  2-2-worker-os-principal: done
   epic-2-retrospective: backlog

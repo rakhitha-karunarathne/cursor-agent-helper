@@ -1,0 +1,7 @@
+# Optional: spawn workers as OS user agentworker (ADR-016).
+# Helper stays root so it can chown worker homes and runuser.
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.isolation.yml up --build -d
+services:
+  agent-helper:
+    environment:
+      WORKER_OS_USER: agentworker

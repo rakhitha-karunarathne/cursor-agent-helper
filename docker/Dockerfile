@@ -1,9 +1,10 @@
 FROM eclipse-temurin:21-jdk-jammy
 
 # git + gh for agent/fleet GitHub ops; docker CLI client for optional remote DOCKER_HOST=ssh://…
+# util-linux provides runuser for optional WORKER_OS_USER isolation (ADR-016).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-       ca-certificates curl git gnupg openssh-client \
+       ca-certificates curl git gnupg openssh-client util-linux \
   && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
        -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
   && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg \
@@ -25,7 +26,11 @@ COPY docker/entrypoint-git.sh /usr/local/bin/entrypoint-git.sh
 RUN sed -i 's/\r$//' /tmp/mock-agent.sh /usr/local/bin/entrypoint-git.sh \
   && cp /tmp/mock-agent.sh /usr/local/bin/mock-agent \
   && cp /tmp/mock-agent.sh /usr/local/bin/agent \
-  && chmod +x /usr/local/bin/mock-agent /usr/local/bin/agent /usr/local/bin/entrypoint-git.sh
+  && chmod +x /usr/local/bin/mock-agent /usr/local/bin/agent /usr/local/bin/entrypoint-git.sh \
+  && useradd --system --create-home --home-dir /home/agentworker --shell /usr/sbin/nologin agentworker \
+  && mkdir -p /app/runtime/config /app/runtime/state /app/runtime/checkout \
+  && chown -R root:root /app/runtime \
+  && chmod 755 /app/runtime /app/runtime/config /app/runtime/state /app/runtime/checkout
 
 COPY pom.xml ./
 COPY src ./src
@@ -37,10 +42,13 @@ RUN mvn -q -DskipTests package \
 
 ENV AGENT_COMMAND=mock-agent \
     JAVA_BIN=/opt/java/openjdk/bin/java
+# Optional: set WORKER_OS_USER=agentworker (see docker-compose.isolation.yml) so workers
+# run as agentworker via runuser while the helper stays root for admin/log access.
 
 ENTRYPOINT ["/usr/local/bin/entrypoint-git.sh"]
 
 # Default: non-interactive supervisor (compose overrides volumes as needed).
+# Helper runs as root in the image so it can chown + runuser when isolation is enabled.
 CMD ["java", "-jar", "/app/runtime/executable/agent-runner.jar", \
      "--config-dir", "/app/runtime/config", \
      "--state-dir", "/app/runtime/state", \
