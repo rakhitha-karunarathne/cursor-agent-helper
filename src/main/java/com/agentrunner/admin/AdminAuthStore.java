@@ -8,11 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /** File-backed admin credentials under {@code <stateDir>/admin-auth.json}. */
@@ -25,10 +28,14 @@ final class AdminAuthStore {
   private static final ObjectMapper MAPPER = new ObjectMapper()
       .enable(SerializationFeature.INDENT_OUTPUT);
 
+  static final int MAX_TOTP_DEVICES = 10;
+
   private final Path authFile;
   private final Object lock = new Object();
   private AuthDocument doc;
   private AdminJwt jwt;
+  /** Pending enroll secrets keyed by username (single-admin; overwritten on restart). */
+  private final ConcurrentHashMap<String, PendingEnroll> pendingEnroll = new ConcurrentHashMap<>();
 
   AdminAuthStore(Path stateDir) throws IOException {
     Objects.requireNonNull(stateDir, "stateDir");
@@ -78,6 +85,80 @@ final class AdminAuthStore {
       }
       return PasswordHasher.verify(password, doc.passwordSalt, doc.passwordHash, doc.pbkdf2Iterations);
     }
+  }
+
+  void changePassword(char[] newPassword) throws IOException {
+    if (newPassword == null || newPassword.length < 8) {
+      throw new IllegalArgumentException("Password must be at least 8 characters.");
+    }
+    synchronized (lock) {
+      PasswordHasher.HashedPassword hashed = PasswordHasher.hash(newPassword);
+      doc.passwordSalt = hashed.saltB64();
+      doc.passwordHash = hashed.hashB64();
+      doc.pbkdf2Iterations = hashed.iterations();
+      doc.mustChangePassword = false;
+      saveLocked();
+    }
+  }
+
+  boolean verifyAnyTotp(String code) {
+    synchronized (lock) {
+      if (doc.totpDevices == null || doc.totpDevices.isEmpty()) {
+        return false;
+      }
+      long now = Instant.now().getEpochSecond();
+      for (TotpDevice device : doc.totpDevices) {
+        if (device.secret != null && Totp.verify(device.secret, code, now)) {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+
+  PendingEnroll beginEnroll(String label) {
+    synchronized (lock) {
+      if (doc.totpDevices != null && doc.totpDevices.size() >= MAX_TOTP_DEVICES) {
+        throw new IllegalStateException("Authenticator device limit reached.");
+      }
+    }
+    String name = (label == null || label.isBlank()) ? "Primary" : label.trim();
+    String secret = Totp.generateSecret();
+    PendingEnroll pending = new PendingEnroll(name, secret, Instant.now().getEpochSecond());
+    pendingEnroll.put(username(), pending);
+    return pending;
+  }
+
+  TotpDevice confirmEnroll(String code) throws IOException {
+    synchronized (lock) {
+      PendingEnroll pending = pendingEnroll.get(username());
+      if (pending == null) {
+        throw new IllegalStateException("No pending authenticator enrollment.");
+      }
+      if (!Totp.verify(pending.secret(), code, Instant.now().getEpochSecond())) {
+        throw new IllegalArgumentException("That code didn’t work. Try again.");
+      }
+      if (doc.totpDevices == null) {
+        doc.totpDevices = new ArrayList<>();
+      }
+      if (doc.totpDevices.size() >= MAX_TOTP_DEVICES) {
+        pendingEnroll.remove(username());
+        throw new IllegalStateException("Authenticator device limit reached.");
+      }
+      TotpDevice device = new TotpDevice();
+      device.id = UUID.randomUUID().toString();
+      device.label = pending.label();
+      device.secret = pending.secret();
+      device.createdAt = Instant.now().toString();
+      doc.totpDevices.add(device);
+      saveLocked();
+      pendingEnroll.remove(username());
+      return device;
+    }
+  }
+
+  String otpauthUri(PendingEnroll pending) {
+    return Totp.otpauthUri("Agent Helper", username(), pending.secret());
   }
 
   private void loadOrBootstrap() throws IOException {
@@ -164,6 +245,8 @@ final class AdminAuthStore {
     public String secret;
     public String createdAt;
   }
+
+  record PendingEnroll(String label, String secret, long createdEpochSeconds) {}
 
   /** URL-safe Base64 without padding for secrets. */
   static final class Base64Url {

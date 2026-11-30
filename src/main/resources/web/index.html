@@ -14,21 +14,68 @@
     <input id="user" type="text" autocomplete="username" value="admin" />
     <label for="pass">Password</label>
     <input id="pass" type="password" autocomplete="current-password" />
-    <div class="row">
-      <button type="button" class="primary" id="login-btn">Continue</button>
-    </div>
+    <div class="row"><button type="button" class="primary" id="login-btn">Continue</button></div>
     <p class="err hidden" id="login-err"></p>
   </main>
-  <main class="panel wide hidden" id="session-panel">
-    <h1>Signed in</h1>
-    <p class="lead" id="session-meta"></p>
-    <p class="lead">Agents UI arrives in a later story. Stub API is available at <code>GET /api/agents</code>.</p>
+
+  <main class="panel hidden" id="totp-panel">
+    <h1>Authenticator code</h1>
+    <p class="lead">Enter a code from any enrolled authenticator.</p>
+    <label for="totp-code">Code</label>
+    <input id="totp-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
     <div class="row">
-      <button type="button" id="agents-btn">Probe /api/agents</button>
-      <button type="button" id="logout-btn">Logout</button>
+      <button type="button" class="primary" id="totp-btn">Verify</button>
+      <button type="button" id="totp-back">Back</button>
     </div>
-    <pre class="mono" id="agents-out"></pre>
+    <p class="err hidden" id="totp-err"></p>
   </main>
+
+  <main class="panel hidden" id="pw-panel">
+    <h1>Choose a new password</h1>
+    <p class="lead">You must update the default password before continuing.</p>
+    <label for="pw-new">New password</label>
+    <input id="pw-new" type="password" autocomplete="new-password" />
+    <label for="pw-confirm">Confirm password</label>
+    <input id="pw-confirm" type="password" autocomplete="new-password" />
+    <div class="row"><button type="button" class="primary" id="pw-btn">Update password</button></div>
+    <p class="err hidden" id="pw-err"></p>
+    <p class="gate-note"><a href="#" id="pw-signout">Sign out</a></p>
+  </main>
+
+  <main class="panel hidden" id="enroll-panel">
+    <h1>Set up authenticator</h1>
+    <p class="lead">Scan the QR / otpauth URL, then enter a code to confirm.</p>
+    <label for="enroll-label">Device name</label>
+    <input id="enroll-label" type="text" value="Primary" />
+    <div class="row"><button type="button" id="enroll-start">Show secret</button></div>
+    <p class="lead hidden" id="enroll-uri-label">otpauth URL:</p>
+    <div class="secret hidden" id="enroll-uri"></div>
+    <p class="lead hidden" id="enroll-secret-label">Or enter this key manually:</p>
+    <div class="secret hidden" id="enroll-secret"></div>
+    <label for="enroll-code">Confirm code</label>
+    <input id="enroll-code" type="text" inputmode="numeric" maxlength="6" />
+    <div class="row"><button type="button" class="primary" id="enroll-btn">Enable authenticator</button></div>
+    <p class="err hidden" id="enroll-err"></p>
+    <p class="gate-note"><a href="#" id="enroll-signout">Sign out</a></p>
+  </main>
+
+  <div class="hidden" id="shell">
+    <header class="shell">
+      <div class="brand">Agent Helper</div>
+      <nav>
+        <a href="#" class="active">Agents</a>
+        <a href="#" id="nav-account">Account</a>
+      </nav>
+      <span class="spacer"></span>
+      <button type="button" id="logout-btn">Logout</button>
+    </header>
+    <main class="panel wide">
+      <h1>Agents</h1>
+      <p class="lead">Fleet table arrives in a later story. Stub API is ready.</p>
+      <div class="row"><button type="button" id="agents-btn">Probe /api/agents</button></div>
+      <pre class="mono" id="agents-out"></pre>
+    </main>
+  </div>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Story 1.3: Multi-device TOTP + first-login gates
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -20,12 +20,12 @@ so that default credentials cannot administer the fleet unprotected.
 
 ## Tasks / Subtasks
 
-- [ ] TOTP device records in auth JSON: `{ id, label, secret, createdAt }` (AC: #2, #6)
-- [ ] Enroll start (issue secret/QR otpauth URI) + confirm (AC: #2)
-- [ ] Login TOTP verify against any device (AC: #3–4, #6)
-- [ ] Gate flags on JWT/session; enforce on API (AC: #1, #5)
-- [ ] UI screens: TOTP verify, password gate, enroll — match mockup + EXPERIENCE copy (AC: #1–5)
-- [ ] Tests (AC: #7)
+- [x] TOTP device records in auth JSON: `{ id, label, secret, createdAt }` (AC: #2, #6)
+- [x] Enroll start (issue secret/QR otpauth URI) + confirm (AC: #2)
+- [x] Login TOTP verify against any device (AC: #3–4, #6)
+- [x] Gate flags on JWT/session; enforce on API (AC: #1, #5)
+- [x] UI screens: TOTP verify, password gate, enroll — match mockup + EXPERIENCE copy (AC: #1–5)
+- [x] Tests (AC: #7)
 
 ## Dev Notes
 
@@ -50,8 +50,23 @@ so that default credentials cannot administer the fleet unprotected.
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
+
+Bugbot: fleet gates re-read store (not JWT claims alone); enroll confirm synchronized; UI clears secret DOM after confirm.
 
 ### Completion Notes List
 
+- Routes: `POST /api/auth/password`, `/api/auth/totp/enroll/start|confirm`, `/api/auth/totp/verify` (midToken), `GET /api/auth/session`
+- Mid-auth JWT `purpose=mid` after password when devices exist; mid cannot access fleet APIs
+- Fleet APIs require full JWT + live `!mustChangePassword && !mustEnrollTotp`
+
 ### File List
+
+- `src/main/java/com/agentrunner/admin/Totp.java`
+- `src/main/java/com/agentrunner/admin/AdminAuthStore.java`
+- `src/main/java/com/agentrunner/admin/AdminJwt.java`
+- `src/main/java/com/agentrunner/admin/AdminApi.java`
+- `src/main/resources/web/*`
+- `src/test/java/com/agentrunner/admin/TotpGatesTest.java`
