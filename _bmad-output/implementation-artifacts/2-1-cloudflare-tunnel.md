@@ -1,6 +1,8 @@
 # Story 2.1: Cloudflare Tunnel remote access
 
-Status: ready-for-dev
+Status: deferred
+
+<!-- Operator will configure cloudflared against localhost. Product development continues on 127.0.0.1:7400. Revisit for USAGE sample docs when needed. -->
 
 ## Story
 

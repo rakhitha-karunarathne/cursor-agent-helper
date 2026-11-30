@@ -13,11 +13,22 @@ public class ProcessController {
   private final String agentCommand;
   private final WorkerLayout layout;
   private final LogRotator logRotator;
+  /** When non-blank, workers are spawned as this OS user (Linux/Docker). */
+  private final String workerOsUser;
 
   public ProcessController(String agentCommand, Path stateDir) {
+    this(agentCommand, stateDir, null);
+  }
+
+  public ProcessController(String agentCommand, Path stateDir, String workerOsUser) {
     this.agentCommand = agentCommand;
     this.layout = new WorkerLayout(stateDir);
     this.logRotator = new LogRotator(stateDir);
+    this.workerOsUser = workerOsUser == null || workerOsUser.isBlank() ? null : workerOsUser.trim();
+  }
+
+  String workerOsUser() {
+    return workerOsUser;
   }
 
   public LogRotator logRotator() {
@@ -34,13 +45,24 @@ public class ProcessController {
     Files.createDirectories(home);
     logRotator.rotateIfNeeded(stdout);
     logRotator.rotateIfNeeded(stderr);
+    // Ensure log files exist before chown so the worker can append.
+    if (!Files.exists(stdout)) {
+      Files.createFile(stdout);
+    }
+    if (!Files.exists(stderr)) {
+      Files.createFile(stderr);
+    }
 
     // Stale lock after a hard kill blocks the next start for this data dir.
     Files.deleteIfExists(dataDir.resolve("worker.lock"));
 
+    Path workDir = Path.of(workDirectory).toAbsolutePath().normalize();
+    OsSupport.prepareWorkerWritablePaths(workerOsUser, home, workDir);
+
     List<String> command = buildCommand(name, workDirectory, dataDir.toString());
+    command = OsSupport.wrapAsWorkerUser(command, workerOsUser);
     ProcessBuilder pb = new ProcessBuilder(command);
-    pb.directory(Path.of(workDirectory).toFile());
+    pb.directory(workDir.toFile());
     pb.redirectOutput(ProcessBuilder.Redirect.appendTo(stdout.toFile()));
     pb.redirectError(ProcessBuilder.Redirect.appendTo(stderr.toFile()));
 
@@ -53,6 +75,9 @@ public class ProcessController {
 
     warnIfNoGitRemote(workDirectory);
 
+    if (workerOsUser != null) {
+      LOG.info(() -> "Starting worker " + name + " as OS user " + workerOsUser);
+    }
     Process process = pb.start();
     return new StartedProcess(process.pid(), String.join(" ", command));
   }

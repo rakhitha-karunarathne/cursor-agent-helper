@@ -109,10 +109,10 @@
 
 ## ADR-016 — Worker OS principal ≠ helper
 
-**Status:** Accepted  
+**Status:** Accepted (Linux/Docker implemented via `WORKER_OS_USER` / `--worker-os-user` + `runuser`; Windows still deferred)  
 **Context:** All workers are started from one helper process. If they share the helper’s OS account, a compromised or over-privileged agent can read sibling checkouts, state, and host secrets the helper needs for admin (env files, tokens).  
 **Decision:** Run worker processes as a **different OS user** than the helper (a shared dedicated `agentworker`-style account is enough initially). Prefer filesystem ACLs so each worker can write only its `checkout/<name>/` and entire `state/<name>/` tree. The helper account retains access to all of those paths for spawn/stop, rotation, and admin UI. **Defer** one OS user per worker until multi-tenant isolation is required.  
-**Consequences:** Linux/systemd and Docker non-root users are the first implementation targets; Windows NSSM can use a dedicated local user + ACLs. Spawning must set the worker principal explicitly when isolation is enabled. Document setup in USAGE when wiring lands.
+**Consequences:** Opt-in isolation: unset = legacy shared principal. When set on Linux/Docker, helper `chown`s worker homes and wraps the spawn with `runuser`. Setting the flag on Windows fails loudly. See [USAGE.md](./USAGE.md) §12 and `docker/docker-compose.isolation.yml`.
 
 ## ADR-017 — Per-worker state homes + admin UI log read
 

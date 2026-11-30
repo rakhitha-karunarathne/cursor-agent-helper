@@ -33,10 +33,12 @@ public final class App {
     LOG.info(() -> "adminHttp=" + parsed.adminHttp()
         + " bind=" + parsed.adminBind()
         + " port=" + parsed.adminPort());
+    LOG.info(() -> "workerOsUser=" + (parsed.workerOsUser() == null ? "(none)" : parsed.workerOsUser()));
 
     ConfigLoader configs = new ConfigLoader(configDir);
     StateStore state = new StateStore(stateDir);
-    ProcessController processes = new ProcessController(parsed.agentCommand(), stateDir);
+    ProcessController processes = new ProcessController(
+        parsed.agentCommand(), stateDir, parsed.workerOsUser());
     WorkerOrchestrator orchestrator = new WorkerOrchestrator(configs, state, processes);
     AtomicBoolean stopped = new AtomicBoolean(false);
     AtomicReference<AdminHttpServer> adminRef = new AtomicReference<>();
@@ -174,6 +176,7 @@ public final class App {
           --no-admin-http        Disable admin console HTTP (or ADMIN_HTTP=0)
           --admin-bind <host>    Admin bind address (default: 127.0.0.1 or ADMIN_BIND)
           --admin-port <port>    Admin HTTP port (default: 7400 or ADMIN_PORT; 0 = ephemeral)
+          --worker-os-user <u>   Run workers as this OS user (Linux/Docker; or WORKER_OS_USER)
           --help                 Show this help
 
         Worker JSON (filename without .json is the worker name):
@@ -214,6 +217,7 @@ public final class App {
       boolean adminHttp,
       String adminBind,
       int adminPort,
+      String workerOsUser,
       boolean help
   ) {
     static Args parse(String[] args) {
@@ -225,6 +229,7 @@ public final class App {
       boolean adminHttp = envTruthy("ADMIN_HTTP", true);
       String adminBind = envOr("ADMIN_BIND", "127.0.0.1");
       int adminPort = 7400;
+      String workerOsUser = blankToNull(System.getenv("WORKER_OS_USER"));
       String envPortRaw = System.getenv("ADMIN_PORT");
       if (envPortRaw != null && !envPortRaw.isBlank()) {
         Integer parsedEnvPort = parsePort(envPortRaw);
@@ -250,6 +255,7 @@ public final class App {
           case "--health-check-seconds" ->
               healthCheckSeconds = Long.parseLong(requireValue(args, ++i, "--health-check-seconds"));
           case "--admin-bind" -> adminBind = requireValue(args, ++i, "--admin-bind");
+          case "--worker-os-user" -> workerOsUser = blankToNull(requireValue(args, ++i, "--worker-os-user"));
           case "--admin-port" -> {
             Integer parsedPort = parsePort(requireValue(args, ++i, "--admin-port"));
             if (parsedPort == null) {
@@ -265,13 +271,17 @@ public final class App {
 
       if (help) {
         return new Args(null, null, agentCommand, healthCheckSeconds, interactive,
-            adminHttp, adminBind, adminPort, true);
+            adminHttp, adminBind, adminPort, workerOsUser, true);
       }
       if (configDir == null || stateDir == null) {
         throw new IllegalArgumentException("--config-dir and --state-dir are required");
       }
       return new Args(configDir, stateDir, agentCommand, healthCheckSeconds, interactive,
-          adminHttp, adminBind, adminPort, false);
+          adminHttp, adminBind, adminPort, workerOsUser, false);
+    }
+
+    private static String blankToNull(String value) {
+      return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static String requireValue(String[] args, int index, String flag) {

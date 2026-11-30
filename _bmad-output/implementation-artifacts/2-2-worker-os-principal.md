@@ -1,6 +1,6 @@
 # Story 2.2: Worker OS principal ≠ helper (ADR-016)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -19,37 +19,41 @@ so that a compromised worker cannot freely read helper admin secrets and sibling
 
 ## Tasks / Subtasks
 
-- [ ] Config flag / env for worker OS user (AC: #1, #6)
-- [ ] `ProcessController` / `OsSupport` spawn path for Linux (`user` / `setuid` / `runuser` / Docker `USER` strategy — choose one and document) (AC: #1, #6)
-- [ ] Permission/ACL guidance + optional helper script (AC: #2, #4)
-- [ ] Windows deferral notes (AC: #3)
-- [ ] Tests or Docker verification notes (AC: #5)
+- [x] Config flag / env for worker OS user (AC: #1, #6)
+- [x] `ProcessController` / `OsSupport` spawn path for Linux (`runuser`) (AC: #1, #6)
+- [x] Permission/ACL guidance + `scripts/setup-worker-user.sh` (AC: #2, #4)
+- [x] Windows deferral notes — fail loudly (AC: #3)
+- [x] Tests or Docker verification notes (AC: #5)
 
 ## Dev Notes
 
-- [Source: docs/DECISIONS.md] ADR-016 — Accepted; implementation was deferred
-- Related: ADR-017 per-worker state homes already landed — build on that layout
-- **Treat supervisor spawn changes as in-scope for this story only**; keep diff focused
-- One OS user per worker is explicitly out of scope until multi-tenant need
-- Never weaken admin JWT auth as a substitute for OS isolation
-
-### Project Structure Notes
-
-- Likely UPDATE: `ProcessController`, `OsSupport`, Docker image/entrypoint, USAGE
-- Prefer feature-flagged isolation so default remains backward compatible until configured
+- Strategy: `runuser -u <user> -- <agent…>` + `chown -R` of state home and work_directory before start.
+- Default remains off (backward compatible).
 
 ### References
 
 - [Source: docs/DECISIONS.md] ADR-016, ADR-017
-- [Source: docs/ARCHITECTURE.md]
-- [Source: AGENTS.md] — prefer admin/fleet unless task explicitly changes lifecycle (this story does)
+- [Source: docs/USAGE.md] §12
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Composer
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- `--worker-os-user` / `WORKER_OS_USER`; Docker image user `agentworker`; compose overlay `docker-compose.isolation.yml`
+- Windows: IllegalStateException if isolation enabled
+
 ### File List
+
+- `src/main/java/com/agentrunner/OsSupport.java`
+- `src/main/java/com/agentrunner/ProcessController.java`
+- `src/main/java/com/agentrunner/App.java`
+- `src/test/java/com/agentrunner/WorkerOsPrincipalTest.java`
+- `docker/Dockerfile`, `docker/docker-compose.isolation.yml`
+- `scripts/setup-worker-user.sh`
+- `docs/USAGE.md`, `docs/DECISIONS.md`

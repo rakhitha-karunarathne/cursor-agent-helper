@@ -54,6 +54,7 @@ java -jar runtime/executable/agent-runner.jar \
 | `--interactive` | off | Read stdin for `exit` |
 | `--admin-http` / `--no-admin-http` | on | Enable/disable fleet admin console (see §11) |
 | `--admin-bind` / `--admin-port` | `127.0.0.1` / `7400` | Console listen address (see §11) |
+| `--worker-os-user` / `WORKER_OS_USER` | unset | Linux/Docker: run workers as this OS user (see §12) |
 
 ## 3. Windows service (NSSM)
 
@@ -315,7 +316,37 @@ That bind-mounts host `runtime/state` (and config/checkout), so console auth sur
 4. Fleet/admin code changes still require `bash scripts/test-linux.sh` on local Docker (see §6) — host Windows `mvn test` alone is not enough.
 5. Optional lightweight check: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7400/` should return `200` once the container is up (UI shell only; not a substitute for login/Agents smoke).
 
-## 12. Troubleshooting
+## 12. Worker OS principal isolation (ADR-016)
+
+By default workers inherit the helper’s OS user. On **Linux/Docker** you can run every worker as a shared dedicated account (e.g. `agentworker`) so a compromised agent cannot freely read helper secrets or sibling homes.
+
+| Mode | Behavior |
+|------|----------|
+| Unset (default) | Workers spawn as the helper process user (backward compatible) |
+| `WORKER_OS_USER=agentworker` or `--worker-os-user agentworker` | Spawn via `runuser -u … --`; helper `chown`s each worker’s `state/<name>/` and `work_directory` before start |
+| **Windows** | Not wired yet — setting the flag **fails loudly** at spawn (no silent no-op) |
+
+**Requirements:** helper must be able to `chown` and `runuser` (typically root, or equivalent capabilities). Install `util-linux` for `runuser`. The worker user **must differ** from the helper process user (setting `WORKER_OS_USER` to the same account fails loudly). One OS user per worker is out of scope; shared `agentworker` separates workers from the helper but not from each other.
+
+### Host Linux setup
+
+```bash
+sudo bash scripts/setup-worker-user.sh agentworker /path/to/runtime
+export WORKER_OS_USER=agentworker
+# then start the helper as root/service account that can chown + runuser
+```
+
+### Docker
+
+The image creates user `agentworker`. Enable isolation with the overlay (helper stays root):
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.isolation.yml up --build -d
+```
+
+Verify a worker PID’s user inside the container (`ps -o user= -p <pid>` should show `agentworker` when isolation is on).
+
+## 13. Troubleshooting
 
 | Symptom | Check |
 |---------|--------|
@@ -327,14 +358,16 @@ That bind-mounts host `runtime/state` (and config/checkout), so console auth sur
 | Linux smoke fails locally | Use `scripts/test-linux.sh` (needs Docker) |
 | Console unreachable in Compose | Confirm port `7400` published; container uses `ADMIN_BIND=0.0.0.0` (see §11) |
 | Login resets after Compose recreate | Ephemeral state (ADR-018); use persist overlay or expect re-bootstrap |
+| Isolation fails on Windows | Unset `WORKER_OS_USER` — Windows principal switch is deferred |
+| `runuser` / `chown` errors | Helper needs privileges; install util-linux; see §12 |
 
-## 13. Upgrade
+## 14. Upgrade
 
 1. Stop helper (`stop.cmd` / `stop.sh` / Compose down / `exit`)  
 2. `mvn package`  
 3. Start again; re-run `install.cmd` / `install.sh` if service parameters changed  
 
-## 14. Related design docs
+## 15. Related design docs
 
 - [index.md](./index.md) — documentation map
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
