@@ -103,8 +103,9 @@
                       tofile="${project.basedir}/runtime/executable/agent-runner.jar"
                       overwrite="true"/>
                 <copy todir="${project.basedir}/runtime/service" overwrite="true">
-                  <fileset dir="${project.basedir}/service" includes="*.cmd"/>
+                  <fileset dir="${project.basedir}/service" includes="*.cmd,*.sh,*.service"/>
                 </copy>
+                <chmod dir="${project.basedir}/runtime/service" includes="*.sh" perm="755"/>
                 <echo>Published runtime/executable and runtime/service</echo>
               </target>
             </configuration>
@@ -113,4 +114,5 @@
       </plugin>
     </plugins>
   </build>
+
 </project>

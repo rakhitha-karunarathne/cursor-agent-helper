@@ -1,0 +1,20 @@
+[Unit]
+Description=Cursor Agent Helper — watches worker JSON and runs Cursor agent workers
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=@APP_HOME@
+EnvironmentFile=-@ENV_FILE@
+ExecStart=@JAVA_BIN@ -jar @JAR_PATH@ --config-dir @CONFIG_DIR@ --state-dir @STATE_DIR@ --log-dir @LOG_DIR@ --agent-command @AGENT_COMMAND@
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillMode=mixed
+
+# Prefer api_key / CURSOR_API_KEY via EnvironmentFile rather than interactive login.
+# Example extra line in env.file:
+# CURSOR_AGENT_HELPER_API_KEY=...
+
+[Install]
+WantedBy=multi-user.target

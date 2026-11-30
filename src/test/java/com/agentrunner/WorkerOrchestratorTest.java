@@ -72,12 +72,14 @@ class WorkerOrchestratorTest {
   @Test
   void buildCommandIncludesWorkerDirDataDirAndName() {
     ProcessController controller = new ProcessController("agent", temp.resolve("logs"));
-    List<String> command = controller.buildCommand("demo", "D:\\dev\\demo", "D:\\data\\demo");
+    String work = Path.of("demo-work").toAbsolutePath().toString();
+    String data = Path.of("demo-data").toAbsolutePath().toString();
+    List<String> command = controller.buildCommand("demo", work, data);
     assertTrue(command.contains("worker"));
     assertTrue(command.contains("--worker-dir"));
-    assertTrue(command.contains("D:\\dev\\demo"));
+    assertTrue(command.contains(work));
     assertTrue(command.contains("--data-dir"));
-    assertTrue(command.contains("D:\\data\\demo"));
+    assertTrue(command.contains(data));
     assertTrue(command.contains("--name"));
     assertTrue(command.contains("demo"));
     assertTrue(command.contains("start"));

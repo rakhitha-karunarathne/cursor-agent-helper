@@ -1,6 +1,5 @@
 package com.agentrunner;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,7 +51,7 @@ public class ProcessController {
     pb.redirectError(ProcessBuilder.Redirect.appendTo(stderr.toFile()));
 
     Map<String, String> env = pb.environment();
-    ensureGitOnPath(env);
+    OsSupport.ensureGitOnPath(env);
     env.put("CURSOR_DATA_DIR", dataDir.toString());
     if (apiKey != null && !apiKey.isBlank()) {
       env.put("CURSOR_API_KEY", apiKey);
@@ -72,7 +71,7 @@ public class ProcessController {
     if (!isAlive(pid)) {
       return;
     }
-    if (isWindows()) {
+    if (OsSupport.isWindows()) {
       // Kill the whole tree — agent.cmd often spawns a child node process.
       new ProcessBuilder("taskkill", "/PID", Long.toString(pid), "/T", "/F")
           .redirectErrorStream(true)
@@ -96,7 +95,7 @@ public class ProcessController {
 
   List<String> buildCommand(String name, String workDirectory, String dataDir) {
     List<String> command = new ArrayList<>();
-    if (isWindows() && !agentCommand.toLowerCase(Locale.ROOT).endsWith(".exe")) {
+    if (OsSupport.isWindows() && !agentCommand.toLowerCase(Locale.ROOT).endsWith(".exe")) {
       command.add("cmd.exe");
       command.add("/c");
     }
@@ -116,22 +115,8 @@ public class ProcessController {
     return name.replaceAll("[^a-zA-Z0-9._-]", "_");
   }
 
-  /**
-   * My Machines only enables a worker when it registered a git remote from
-   * --worker-dir. LocalSystem services often lack Git on PATH, so remotes
-   * never register and the picker shows repos: [].
-   */
   static void ensureGitOnPath(Map<String, String> env) {
-    String key = env.containsKey("Path") ? "Path" : "PATH";
-    String path = env.getOrDefault(key, "");
-    String lower = path.toLowerCase(Locale.ROOT);
-    if (lower.contains("\\git\\cmd") || lower.contains("/git/cmd")) {
-      return;
-    }
-    Path gitCmd = Path.of("C:\\Program Files\\Git\\cmd");
-    if (Files.isDirectory(gitCmd)) {
-      env.put(key, gitCmd + File.pathSeparator + path);
-    }
+    OsSupport.ensureGitOnPath(env);
   }
 
   private static void warnIfNoGitRemote(String workDirectory) {
@@ -152,10 +137,6 @@ public class ProcessController {
 
   private static final java.util.logging.Logger LOG =
       java.util.logging.Logger.getLogger(ProcessController.class.getName());
-
-  private static boolean isWindows() {
-    return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-  }
 
   public record StartedProcess(long pid, String commandLine) {}
 }
