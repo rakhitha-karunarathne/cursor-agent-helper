@@ -127,7 +127,7 @@ public final class App {
 
         Worker JSON (filename without .json is the worker name):
           {
-            "work_directory": "D:\\\\dev\\\\my-project",
+            "work_directory": "/home/you/my-project",
             "enabled": true,
             "api_key": "optional-cursor-api-key"
           }
@@ -137,10 +137,13 @@ public final class App {
 
         Runtime layout (after mvn package):
           runtime/executable/agent-runner.jar
-          runtime/service/*.cmd     (run install/start/stop/run from here)
+          runtime/service/*.cmd     Windows: NSSM install/start/stop + run.cmd
+          runtime/service/*.sh      Linux: systemd install/start/stop + run.sh
           runtime/config/*.json
           runtime/state/{log,data}
           runtime/checkout/
+
+        Also: Docker Compose under docker/ for Linux containers.
         """);
   }
 

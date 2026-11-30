@@ -17,7 +17,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Watches the config directory and coalesces noisy Windows FS events
+ * Watches the config directory and coalesces noisy filesystem events
  * into one reconcile burst after a short quiet period.
  */
 public final class ConfigWatcher implements AutoCloseable {

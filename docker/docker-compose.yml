@@ -1,0 +1,14 @@
+services:
+  agent-helper:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: cursor-agent-helper:local
+    environment:
+      AGENT_COMMAND: mock-agent
+      CURSOR_AGENT_HELPER_API_KEY: ${CURSOR_AGENT_HELPER_API_KEY:-}
+    volumes:
+      - ../runtime/config:/app/runtime/config
+      - ../runtime/state:/app/runtime/state
+      - ../runtime/checkout:/app/runtime/checkout
+    restart: unless-stopped

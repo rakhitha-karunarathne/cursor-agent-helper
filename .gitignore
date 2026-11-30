@@ -7,10 +7,6 @@ target/
 # Machine-local Cursor hooks (absolute paths)
 .cursor/hooks.json
 
-# Personal BMAD overrides
-_bmad/custom/*.user.toml
-_bmad/config.user.yaml
-
 # IDE
 .idea/
 *.iml

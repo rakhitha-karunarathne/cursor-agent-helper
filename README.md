@@ -1,14 +1,14 @@
 # Cursor Agent Helper
 
-**Run and manage multiple Cursor My Machines (self-hosted) agents on Windows from simple JSON config files.**
+**Run and manage multiple Cursor My Machines (self-hosted) agents on Windows or Linux from simple JSON config files.**
 
-Cursor Agent Helper is an open-source Windows supervisor for the Cursor Agent CLI. It watches a config folder, starts one `agent worker` per enabled project checkout, and stops workers when you disable or delete their config. Use it to keep several local repositories online for Cursor Cloud Agents / My Machines without opening a terminal for each worker by hand.
+Cursor Agent Helper is an open-source supervisor for the Cursor Agent CLI. It watches a config folder, starts one `agent worker` per enabled project checkout, and stops workers when you disable or delete their config. Use it to keep several local repositories online for Cursor Cloud Agents / My Machines without opening a terminal for each worker by hand.
 
 Ideal if you want:
 
-- **Multiple Cursor self-hosted workers** on one PC or build machine  
+- **Multiple Cursor self-hosted workers** on one PC, server, or container host  
 - **File-based control** (add JSON → start agent; flip `enabled` → stop)  
-- A **Windows service** (NSSM) or an interactive foreground process  
+- A **Windows service** (NSSM), **Linux systemd** unit, **Docker Compose**, or an interactive foreground process  
 - Clear **logs and state** for debugging which agents are running  
 
 > Official Cursor docs: [My Machines (self-hosted workers)](https://cursor.com/docs/cloud-agent/self-hosted/my-machines)
@@ -28,11 +28,15 @@ Run many workers at once (one per git checkout). Each worker gets its own name, 
 - **Stop** — set `enabled: false` or delete the file  
 - **Restart on path change** — update `work_directory` and the old process is replaced  
 
-### Windows service or interactive CLI
-Install as the **CursorAgentHelper** NSSM service for unattended use, or run `run.cmd` in the foreground. In interactive mode, type **`exit`** to shut down every worker cleanly (Ctrl+C works too).
+### Windows, Linux, or Docker
+- **Windows:** NSSM service `CursorAgentHelper` or `run.cmd`  
+- **Linux:** systemd unit via `install.sh` / `start.sh`, or foreground `run.sh`  
+- **Docker:** `docker/docker-compose.yml` for a containerized supervisor (mock agent for tests; point `AGENT_COMMAND` at a real CLI for production)
+
+In interactive mode, type **`exit`** to shut down every worker cleanly (Ctrl+C works too).
 
 ### Safe shutdown
-Stopping the helper (service stop, `exit`, or Ctrl+C) terminates **all** managed agent processes—not just the Java supervisor.
+Stopping the helper (service stop, systemd stop, container stop, `exit`, or Ctrl+C) terminates **all** managed agent processes—not just the Java supervisor.
 
 ### Auth that fits automation
 Supports per-worker `api_key`, or environment variables `CURSOR_AGENT_HELPER_API_KEY` / `CURSOR_API_KEY`. Secrets are not written into state files.
@@ -47,7 +51,7 @@ Inspect `runtime/state/index.json` for running PIDs and paths. Per-worker stdout
 A dedicated worker can live in `runtime/` and, via the fleet-manager skill, checkout repos and create/enable/disable agent configs by editing files only—without killing processes itself.
 
 ### Maven publish into a clear runtime layout
-`mvn package` builds a shaded JAR and copies service scripts into `runtime/` so install/run paths stay stable and operational data stays out of git.
+`mvn package` builds a shaded JAR and copies Windows `.cmd`, Linux `.sh`, and the systemd unit into `runtime/service/`.
 
 ---
 
@@ -59,22 +63,23 @@ A dedicated worker can live in `runtime/` and, via the fleet-manager skill, chec
 | Set `enabled: false` | Stops that worker |
 | Delete the JSON | Stops that worker |
 | Change `work_directory` while enabled | Restarts on the new path |
-| Stop the helper (`exit`, Ctrl+C, or `stop.cmd`) | Stops **all** workers |
+| Stop the helper (`exit`, Ctrl+C, `stop.cmd` / `stop.sh`, or Compose stop) | Stops **all** workers |
 
 ---
 
 ## Prerequisites
 
-- **JDK 21+** and **Maven 3.9+**
-- **Cursor Agent CLI** (`agent`) — usually `%LOCALAPPDATA%\cursor-agent`
-- **Git for Windows** (needed so My Machines can see each worker’s git remote)
-- **NSSM** (only if installing as a Windows service)
-- A **personal Cursor API key** recommended when running as Local System  
+- **JDK 21+** and **Maven 3.9+** (or Docker for Linux builds/tests)
+- **Cursor Agent CLI** (`agent`) on the host PATH (or `AGENT_COMMAND`)
+- **Git** on PATH (needed so My Machines can see each worker’s git remote)
+- **Windows service:** NSSM  
+- **Linux service:** systemd  
+- A **personal Cursor API key** recommended for unattended runs  
   (`CURSOR_AGENT_HELPER_API_KEY` or `CURSOR_API_KEY`, or per-worker `api_key`)
 
 ---
 
-## Quick start (foreground)
+## Quick start (Windows foreground)
 
 ```bat
 mvn package
@@ -82,7 +87,13 @@ cd runtime\service
 run.cmd
 ```
 
-Type `exit` and press Enter to stop all workers and quit.
+## Quick start (Linux foreground)
+
+```bash
+mvn package
+cd runtime/service
+./run.sh
+```
 
 ## Quick start (Windows service)
 
@@ -95,53 +106,60 @@ install.cmd
 start.cmd
 ```
 
-| Script | Action |
-|--------|--------|
-| `install.cmd` | Register NSSM service `CursorAgentHelper` |
-| `start.cmd` | Start service (starts enabled workers) |
-| `stop.cmd` | Stop service (stops all workers) |
-| `uninstall.cmd` | Remove service |
-| `run.cmd` | Foreground / interactive (no NSSM) |
+## Quick start (Linux systemd)
+
+```bash
+mvn package
+cd runtime/service
+sudo ./install.sh    # or SYSTEMD_USER=1 ./install.sh
+sudo ./start.sh
+```
+
+## Quick start (Docker Compose)
+
+```bash
+mvn package
+docker compose -f docker/docker-compose.yml up --build -d
+```
+
+Compose mounts `runtime/config` and `runtime/state`. Default image uses a **mock** `agent` for demos/tests; set a real CLI and API key for production workers.
 
 ---
 
 ## Add a worker
 
-1. Copy a template:
-
-```bat
-copy templates\worker.example.json runtime\config\my-repo.json
-```
-
-2. Point `work_directory` at a **git checkout with a remote** (required for a selectable My Machines entry):
+1. Copy a template into `runtime/config/<name>.json`.
+2. Point `work_directory` at a **git checkout with a remote**:
 
 ```json
 {
-  "work_directory": "D:\\dev\\my-repo",
+  "work_directory": "/home/you/my-repo",
   "enabled": true
 }
 ```
 
-3. The filename without `.json` is the worker name (`my-repo.json` → `my-repo`).
+3. The filename without `.json` is the worker name.
 
-Check status:
-
-- `runtime\state\index.json`
-- `runtime\state\log\<name>.out.log`
-
-Only `runtime/config/fleet-manager.json` is version-controlled. Other worker JSON files stay local (gitignored).
+Check status: `runtime/state/index.json` and `runtime/state/log/<name>.out.log`.
 
 ---
 
 ## Authentication
 
-Resolution order:
-
-1. `api_key` in the worker JSON (optional)
-2. `CURSOR_AGENT_HELPER_API_KEY`
-3. `CURSOR_API_KEY`
+1. `api_key` in the worker JSON (optional)  
+2. `CURSOR_AGENT_HELPER_API_KEY`  
+3. `CURSOR_API_KEY`  
 
 The helper passes the resolved key to the worker as `CURSOR_API_KEY` and never stores the secret in state.
+
+---
+
+## Testing
+
+| Host | Command |
+|------|---------|
+| Windows | `mvn test` (portable + Windows OS tests; Linux smoke skipped without env) |
+| Linux via Docker | `bash scripts/test-linux.sh` (builds image, runs `mvn test` with `RUN_LINUX_SMOKE=1` + mock-agent lifecycle) |
 
 ---
 
@@ -149,33 +167,28 @@ The helper passes the resolved key to the worker as `CURSOR_API_KEY` and never s
 
 ```
 cursor-agent-helper/
-├── src/                    # Java supervisor
-├── service/                # Script source (copied to runtime/service on build)
+├── src/                    # Java supervisor + tests
+├── service/                # .cmd / .sh / systemd unit (copied to runtime/service)
+├── docker/                 # Dockerfile, compose, mock-agent
+├── scripts/test-linux.sh   # Run Linux tests in Docker from Windows/WSL
 ├── templates/              # Example worker JSON
-├── docs/USAGE.md           # Detailed usage guide
-├── runtime/                # Operational root after `mvn package`
-│   ├── executable/         # agent-runner.jar
-│   ├── service/            # install/start/stop/run/uninstall.cmd
-│   ├── config/             # Worker JSON control plane
-│   ├── state/log|data      # Logs + per-worker agent data (not committed)
-│   ├── checkout/           # Optional clones (fleet-manager)
-│   └── .agents/skills/     # fleet-manager skill
-└── _bmad-output/           # Design / architecture notes
+├── docs/                   # Architecture, decisions, usage
+└── runtime/                # Operational root after `mvn package`
 ```
 
 ---
 
 ## Documentation
 
-- **[Usage guide](docs/USAGE.md)** — configs, auth, service ops, troubleshooting, My Machines picker  
-- `_bmad-output/project-knowledge/` — architecture overview  
-- `_bmad-output/design/` — design narrative and decision records  
+- **[docs/index.md](docs/index.md)** — documentation map  
+- **[Usage](docs/USAGE.md)** — configs, auth, Windows/Linux/Docker ops, troubleshooting  
+- **[Architecture](docs/ARCHITECTURE.md)** · **[Decisions](docs/DECISIONS.md)** · **[Design](docs/DESIGN.md)** · **[Fleet manager](docs/FLEET-MANAGER.md)**  
 
 ---
 
 ## Keywords
 
-Cursor Agent Helper · Cursor My Machines · self-hosted Cursor agents · Windows agent worker manager · JSON config agent supervisor · NSSM Cursor service · multi-repo Cursor Cloud Agents · `agent worker` automation
+Cursor Agent Helper · Cursor My Machines · self-hosted Cursor agents · Windows Linux Docker agent worker manager · JSON config agent supervisor · NSSM systemd Compose · multi-repo Cursor Cloud Agents · `agent worker` automation
 
 ---
 

@@ -78,10 +78,10 @@ public final class WorkerOrchestrator {
     }
   }
 
-  /** Stop every tracked worker. Used when the Windows service shuts down. */
+  /** Stop every tracked worker. Used when the supervisor shuts down (service, systemd, Docker, CLI). */
   public synchronized void stopAll() throws IOException, InterruptedException {
     for (String name : Set.copyOf(running.keySet())) {
-      stopWorker(name, "service stop");
+      stopWorker(name, "supervisor stop");
     }
     for (WorkerRuntime leftover : state.loadAll().values()) {
       if (processes.isAlive(leftover.pid())) {
