@@ -83,6 +83,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 | Enabled | Toggle → `fleet.edit` (`enabled`) |
 | Running | Badge from state (`running`) |
 | Work directory | Truncated; full path in `title` |
+| Connect workspace | Yes / No (`connectWorkspace`) |
 | API key | Yes / No only (`hasApiKey`) |
 | Actions | **Edit**, **Delete**, **Logs** |
 
@@ -94,7 +95,7 @@ MVP stack: static HTML/CSS/JS served by the Java helper — clean, dense ops con
 
 **API:** `POST /api/agents`.
 
-Form (modal or full page): **Name**, **Git URL**, **Branch** (optional), **Enabled** (default on), **API key** (optional, password input).
+Form (modal or full page): **Name**, **Git URL**, **Branch** (optional), **Enabled** (default on), **Connect workspace** (default off → `--connect-workspace`), **API key** (optional, password input).
 
 - Hint name pattern: `[A-Za-z0-9._-]+`.
 - Submit → loading **Cloning…** until the POST returns.
@@ -108,8 +109,8 @@ Form (modal or full page): **Name**, **Git URL**, **Branch** (optional), **Enabl
 Side panel or inline expand:
 
 - **Name** read-only.
-- **Enabled**, **Work directory**, **API key** (empty = leave unchanged; placeholder “Unchanged”).
-- Path change warning: “Worker will restart if enabled.”
+- **Enabled**, **Connect workspace**, **Work directory**, **API key** (empty = leave unchanged; placeholder “Unchanged”).
+- Restart warning when enabled: work directory, API key, or connect workspace changes restart the worker.
 - Save → success banner/toast. Never show the stored key.
 
 ### Delete — `fleet.delete`

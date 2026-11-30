@@ -54,7 +54,7 @@ The supervisor is a **watcher + process controller**. It does not embed the Curs
 
 | Event | Action |
 |-------|--------|
-| New/modified + `enabled: true` | Start (or restart if dir/auth changed) |
+| New/modified + `enabled: true` | Start (or restart if dir/auth/`connect_workspace` changed) |
 | `enabled: false` | Stop |
 | Deleted | Stop |
 | `work_directory` change while enabled | Stop old → start new |
@@ -82,13 +82,15 @@ cmd.exe /c agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name
 **Linux / Unix** (default shared principal):
 
 ```text
-agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> start
+agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> [--connect-workspace] start
 ```
+
+`--connect-workspace` is added when worker JSON `connect_workspace` is `true`.
 
 **Linux / Docker with `WORKER_OS_USER` set** (ADR-016): helper `chown`s the worker home and checkout, then:
 
 ```text
-runuser -u <user> -- agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> start
+runuser -u <user> -- agent worker --worker-dir <abs> --data-dir <state>/<name>/data --name <name> [--connect-workspace] start
 ```
 
 Env on the child:

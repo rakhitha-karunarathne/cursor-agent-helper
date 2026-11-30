@@ -195,6 +195,15 @@ final class AdminApi {
       }
       enabled = node.get("enabled").asBoolean();
     }
+    Boolean connectWorkspace = null;
+    if (node.has("connectWorkspace") || node.has("connect_workspace")) {
+      JsonNode cw = node.has("connectWorkspace") ? node.get("connectWorkspace") : node.get("connect_workspace");
+      if (cw == null || cw.isNull() || !cw.isBoolean()) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "connectWorkspace must be a boolean"));
+        return;
+      }
+      connectWorkspace = cw.asBoolean();
+    }
     if (name == null) {
       HttpIo.writeJson(exchange, 400, Map.of("error", "name is required"));
       return;
@@ -204,7 +213,8 @@ final class AdminApi {
       return;
     }
     try {
-      Map<String, Object> body = fleet.createAgent(name, gitUrl, branch, enabled, apiKey);
+      Map<String, Object> body =
+          fleet.createAgent(name, gitUrl, branch, enabled, apiKey, connectWorkspace);
       HttpIo.writeJson(exchange, 201, body);
     } catch (IllegalArgumentException e) {
       String msg = e.getMessage() == null ? "Bad request" : e.getMessage();
@@ -233,7 +243,9 @@ final class AdminApi {
           && !"workDirectory".equals(field)
           && !"work_directory".equals(field)
           && !"apiKey".equals(field)
-          && !"api_key".equals(field)) {
+          && !"api_key".equals(field)
+          && !"connectWorkspace".equals(field)
+          && !"connect_workspace".equals(field)) {
         HttpIo.writeJson(exchange, 400, Map.of("error", "Unknown or unsupported field: " + field));
         return;
       }
@@ -266,8 +278,18 @@ final class AdminApi {
       }
     }
 
+    Boolean connectWorkspace = null;
+    if (node.has("connectWorkspace") || node.has("connect_workspace")) {
+      JsonNode cw = node.has("connectWorkspace") ? node.get("connectWorkspace") : node.get("connect_workspace");
+      if (cw == null || cw.isNull() || !cw.isBoolean()) {
+        HttpIo.writeJson(exchange, 400, Map.of("error", "connectWorkspace must be a boolean"));
+        return;
+      }
+      connectWorkspace = cw.asBoolean();
+    }
+
     try {
-      Map<String, Object> body = fleet.editAgent(name, enabled, workDirectory, apiKey);
+      Map<String, Object> body = fleet.editAgent(name, enabled, workDirectory, apiKey, connectWorkspace);
       HttpIo.writeJson(exchange, 200, body);
     } catch (IllegalArgumentException e) {
       String msg = e.getMessage() == null ? "Bad request" : e.getMessage();

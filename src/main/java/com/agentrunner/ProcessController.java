@@ -36,6 +36,12 @@ public class ProcessController {
   }
 
   public StartedProcess start(String name, String workDirectory, String apiKey) throws IOException {
+    return start(name, workDirectory, apiKey, false);
+  }
+
+  public StartedProcess start(
+      String name, String workDirectory, String apiKey, boolean connectWorkspace
+  ) throws IOException {
     Path home = layout.home(name);
     Path dataDir = layout.dataDir(name).toAbsolutePath().normalize();
     Files.createDirectories(dataDir);
@@ -59,7 +65,7 @@ public class ProcessController {
     Path workDir = Path.of(workDirectory).toAbsolutePath().normalize();
     OsSupport.prepareWorkerWritablePaths(workerOsUser, home, workDir);
 
-    List<String> command = buildCommand(name, workDirectory, dataDir.toString());
+    List<String> command = buildCommand(name, workDirectory, dataDir.toString(), connectWorkspace);
     command = OsSupport.wrapAsWorkerUser(command, workerOsUser);
     ProcessBuilder pb = new ProcessBuilder(command);
     pb.directory(workDir.toFile());
@@ -113,6 +119,12 @@ public class ProcessController {
   }
 
   List<String> buildCommand(String name, String workDirectory, String dataDir) {
+    return buildCommand(name, workDirectory, dataDir, false);
+  }
+
+  List<String> buildCommand(
+      String name, String workDirectory, String dataDir, boolean connectWorkspace
+  ) {
     List<String> command = new ArrayList<>();
     if (OsSupport.isWindows() && !agentCommand.toLowerCase(Locale.ROOT).endsWith(".exe")) {
       command.add("cmd.exe");
@@ -126,6 +138,9 @@ public class ProcessController {
     command.add(dataDir);
     command.add("--name");
     command.add(name);
+    if (connectWorkspace) {
+      command.add("--connect-workspace");
+    }
     command.add("start");
     return command;
   }

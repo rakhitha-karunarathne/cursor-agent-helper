@@ -1,5 +1,6 @@
 {
   "work_directory": "D:\\dev\\agent_runner\\runtime\\checkout\\my-repo",
   "enabled": true,
-  "api_key": ""
+  "api_key": "",
+  "connect_workspace": false
 }
