@@ -41,9 +41,12 @@ class AdminAuthApiTest {
       assertTrue(body.path("mustEnrollTotp").asBoolean());
 
       String token = body.path("token").asText();
+      // Gates not cleared yet — fleet APIs forbidden until password + TOTP done.
       HttpResponse<String> agents = get(server, "/api/agents", token);
-      assertEquals(200, agents.statusCode());
-      assertTrue(agents.body().contains("\"agents\""));
+      assertEquals(403, agents.statusCode());
+
+      HttpResponse<String> session = get(server, "/api/auth/session", token);
+      assertEquals(200, session.statusCode());
 
       HttpResponse<String> unauth = get(server, "/api/agents", null);
       assertEquals(401, unauth.statusCode());

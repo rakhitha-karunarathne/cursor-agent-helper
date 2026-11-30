@@ -16,6 +16,15 @@ body {
   color: var(--text);
   background: var(--bg);
 }
+.app, #shell { max-width: 960px; margin: 0 auto; padding: 1.25rem; }
+header.shell {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.75rem 0; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem;
+}
+header.shell .brand { font-weight: 650; font-size: 1.05rem; }
+header.shell nav a { color: var(--muted); text-decoration: none; margin-right: 0.75rem; }
+header.shell nav a.active { color: var(--text); font-weight: 600; }
+header.shell .spacer { flex: 1; }
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -24,7 +33,7 @@ body {
   max-width: 420px;
   margin: 2rem auto;
 }
-.panel.wide { max-width: 640px; }
+.panel.wide { max-width: none; margin: 0; }
 h1 { font-size: 1.15rem; margin: 0 0 0.35rem; }
 .lead { color: var(--muted); margin: 0 0 1rem; }
 label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
@@ -37,11 +46,14 @@ button {
   border: 1px solid var(--border); background: var(--surface);
   border-radius: 4px; padding: 0.4rem 0.75rem; font: inherit; cursor: pointer;
 }
-button.primary {
-  background: var(--accent); border-color: var(--accent); color: #fff;
-}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 .err { color: var(--danger); margin-top: 0.5rem; }
+.gate-note { font-size: 12px; color: var(--muted); margin-top: 1rem; }
+.secret {
+  font-family: var(--mono); font-size: 12px; background: #f6f8fa;
+  padding: 0.4rem 0.5rem; border-radius: 4px; word-break: break-all; margin: 0.35rem 0 0.75rem;
+}
 .hidden { display: none !important; }
 .mono {
   font-family: var(--mono); font-size: 12px; background: #f6f8fa;

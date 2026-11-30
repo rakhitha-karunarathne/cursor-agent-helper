@@ -17,6 +17,9 @@ final class AdminJwt {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
   private static final Base64.Decoder B64D = Base64.getUrlDecoder();
   static final long DEFAULT_TTL_SECONDS = 3600; // 1 hour
+  static final long MID_TTL_SECONDS = 300; // 5 minutes for password→TOTP mid-auth
+  static final String PURPOSE_FULL = "full";
+  static final String PURPOSE_MID = "mid";
 
   private final byte[] secret;
 
@@ -27,13 +30,33 @@ final class AdminJwt {
     this.secret = secret.clone();
   }
 
+  String issueFull(String subject, boolean mustChangePassword, boolean mustEnrollTotp, long ttlSeconds) {
+    return issue(subject, PURPOSE_FULL, mustChangePassword, mustEnrollTotp, ttlSeconds);
+  }
+
+  String issueMid(String subject) {
+    return issue(subject, PURPOSE_MID, false, false, MID_TTL_SECONDS);
+  }
+
+  /** @deprecated use {@link #issueFull} */
   String issue(String subject, boolean mustChangePassword, boolean mustEnrollTotp, long ttlSeconds) {
+    return issueFull(subject, mustChangePassword, mustEnrollTotp, ttlSeconds);
+  }
+
+  private String issue(
+      String subject,
+      String purpose,
+      boolean mustChangePassword,
+      boolean mustEnrollTotp,
+      long ttlSeconds
+  ) {
     long now = Instant.now().getEpochSecond();
     ObjectNode header = MAPPER.createObjectNode();
     header.put("alg", "HS256");
     header.put("typ", "JWT");
     ObjectNode payload = MAPPER.createObjectNode();
     payload.put("sub", subject);
+    payload.put("purpose", purpose);
     payload.put("iat", now);
     payload.put("exp", now + ttlSeconds);
     payload.put("mustChangePassword", mustChangePassword);
@@ -75,8 +98,10 @@ final class AdminJwt {
       if (sub == null || sub.isBlank()) {
         return Optional.empty();
       }
+      String purpose = payload.path("purpose").asText(PURPOSE_FULL);
       return Optional.of(new Claims(
           sub,
+          purpose,
           payload.path("mustChangePassword").asBoolean(false),
           payload.path("mustEnrollTotp").asBoolean(false),
           exp
@@ -115,5 +140,17 @@ final class AdminJwt {
     return result == 0;
   }
 
-  record Claims(String subject, boolean mustChangePassword, boolean mustEnrollTotp, long exp) {}
+  record Claims(String subject, String purpose, boolean mustChangePassword, boolean mustEnrollTotp, long exp) {
+    boolean isFull() {
+      return PURPOSE_FULL.equals(purpose);
+    }
+
+    boolean isMid() {
+      return PURPOSE_MID.equals(purpose);
+    }
+
+    boolean gatesCleared() {
+      return isFull() && !mustChangePassword && !mustEnrollTotp;
+    }
+  }
 }
