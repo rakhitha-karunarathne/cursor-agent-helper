@@ -77,4 +77,7 @@ Day-to-day run/service/Compose: [USAGE.md](./USAGE.md). Project agent rules: [AG
 | `skills-lock.json` | Yes | Manifest of skills + pinned commits |
 | `.agents/skills/` | No | Local restore target |
 | `_bmad/` | Yes (project BMAD config/scripts) | BMAD runtime for this repo |
-| `_bmad-output/` | Yes (planning/UX artifacts) | Method outputs |
+| `_bmad-output/` | Yes (planning/UX/design artifacts) | Method outputs — **never delete**; archive only under `_bmad-output/.archive/` with explicit ask |
+| `_bmad-output/**/mockups/` | Yes | Rendered UI mockups — same retention rule |
+
+Skill restore (`setup-dev-skills.*`) and BMAD setup must not remove `_bmad-output/` or mockups. `_bmad/render/` is skill-render cache (gitignored contents); that is separate from UX mockups under `_bmad-output/`.

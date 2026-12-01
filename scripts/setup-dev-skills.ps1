@@ -21,3 +21,4 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "==> Done. Skills are under .agents/skills/ (gitignored)."
 Write-Host "    Optional next step in Cursor: ask BMad to run setup if _bmad/ needs refresh."
+Write-Host "    Retention: never delete _bmad-output/ or UI mockups under it; this script does not touch them."
