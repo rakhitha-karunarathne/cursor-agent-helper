@@ -12,7 +12,7 @@ Cursor Agent Helper — Java 21/Maven supervisor for Cursor My Machines workers 
 - Follow existing package and naming patterns in `com.agentrunner`; keep diffs small and focused.
 - Never commit secrets (`docker/.env`, API keys, tokens). Do not write secrets into `runtime/state/`.
 - Before architecture or ops changes, read the relevant file under `docs/` (`USAGE`, `ARCHITECTURE`, `DECISIONS`, `DESIGN`, `FLEET-WORKFLOWS`, `FLEET-UI`).
-- Never delete `_bmad-output/` content or rendered UI mockups (e.g. `_bmad-output/**/mockups/`). Keep them in git. Prefer updating in place; archive only under `_bmad-output/.archive/` when the user explicitly asks. Do not remove these trees during BMAD setup, skill restore, doc consolidation, or "cleanup".
+- Never delete `_bmad-output/` content or rendered UI mockups (e.g. `_bmad-output/**/mockups/`). Keep them in git; do not gitignore them (root `.gitignore` has keep rules). Prefer updating in place; archive only under `_bmad-output/.archive/` when the user explicitly asks. Do not remove these trees during BMAD setup, skill restore, doc consolidation, or "cleanup". `_bmad/render/` skill-render cache is regenerable and may stay ignored.
 
 ## Where things are
 
