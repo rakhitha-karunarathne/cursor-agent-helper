@@ -5,6 +5,7 @@ Cursor Agent Helper — config-driven supervisor for Cursor My Machines workers 
 | Doc | Purpose |
 |-----|---------|
 | [USAGE.md](./USAGE.md) | Day-to-day ops: build, run, service, systemd, Compose, GitHub-in-Docker, auth, troubleshooting |
+| [DEV-SETUP.md](./DEV-SETUP.md) | Dev machine bootstrap: restore agent skills from `skills-lock.json`, then build/test |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | System context, components, control flows, persistence |
 | [DECISIONS.md](./DECISIONS.md) | Architecture decision records (ADRs) |
 | [DESIGN.md](./DESIGN.md) | Why the product took its current shape |
@@ -15,4 +16,4 @@ Cursor Agent Helper — config-driven supervisor for Cursor My Machines workers 
 | [../_bmad-output/implementation-artifacts/sprint-status.yaml](../_bmad-output/implementation-artifacts/sprint-status.yaml) | Story status tracker |
 | [FLEET-MANAGER.md](./FLEET-MANAGER.md) | Retired fleet-manager meta-agent (historical) |
 
-Admin/implementer skill: `.agents/skills/fleet-admin-workflows/SKILL.md`. Dev stories: `_bmad-output/implementation-artifacts/`.
+Dev stories: `_bmad-output/implementation-artifacts/`.
