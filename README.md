@@ -75,10 +75,29 @@ On Linux/Docker, set `WORKER_OS_USER` (or use `docker-compose.isolation.yml`) so
 - **JDK 21+** and **Maven 3.9+** (or Docker for Linux builds/tests)
 - **Cursor Agent CLI** (`agent`) on the host PATH (or `AGENT_COMMAND`)
 - **Git** on PATH (needed so My Machines can see each worker’s git remote)
+- **Node.js 22.20+** (`npx`) if you develop in Cursor and need the repo’s agent skills
 - **Windows service:** NSSM  
 - **Linux service:** systemd  
 - A **personal Cursor API key** recommended for unattended runs  
   (`CURSOR_AGENT_HELPER_API_KEY` or `CURSOR_API_KEY`, or per-worker `api_key`)
+
+---
+
+## Development setup (agent skills)
+
+Agent skill packs are **not** committed. They are pinned in `skills-lock.json` and restored locally:
+
+```powershell
+# Windows
+.\scripts\setup-dev-skills.ps1
+```
+
+```bash
+# Linux / macOS / Git Bash
+bash scripts/setup-dev-skills.sh
+```
+
+Full steps (AI-readable): [docs/DEV-SETUP.md](docs/DEV-SETUP.md). Then build with `mvn test` / `mvn package` as usual.
 
 ---
 
@@ -186,9 +205,10 @@ cursor-agent-helper/
 ├── src/                    # Java supervisor + admin console + tests
 ├── service/                # .cmd / .sh / systemd unit (copied to runtime/service)
 ├── docker/                 # Dockerfile, compose, mock-agent
-├── scripts/test-linux.sh   # Run Linux tests in Docker from Windows/WSL
+├── scripts/                # test-linux.sh, setup-dev-skills.*
+├── skills-lock.json        # Pinned agent skills (restore with setup-dev-skills)
 ├── templates/              # Example worker JSON
-├── docs/                   # Architecture, decisions, usage, fleet contracts
+├── docs/                   # Architecture, decisions, usage, fleet contracts, DEV-SETUP
 └── runtime/                # Operational root after `mvn package`
     ├── config/workers/     # Worker JSON
     ├── admin/              # Console auth
@@ -201,6 +221,7 @@ cursor-agent-helper/
 ## Documentation
 
 - **[docs/index.md](docs/index.md)** — documentation map  
+- **[Dev setup](docs/DEV-SETUP.md)** — restore agent skills, first-time contributor bootstrap  
 - **[Usage](docs/USAGE.md)** — configs, console, Windows/Linux/Docker ops, isolation, troubleshooting  
 - **[Fleet workflows](docs/FLEET-WORKFLOWS.md)** · **[Fleet UI](docs/FLEET-UI.md)**  
 - **[Architecture](docs/ARCHITECTURE.md)** · **[Decisions](docs/DECISIONS.md)** · **[Design](docs/DESIGN.md)**  

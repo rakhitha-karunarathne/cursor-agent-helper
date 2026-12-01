@@ -17,7 +17,7 @@ Cursor Agent Helper — Java 21/Maven supervisor for Cursor My Machines workers 
 
 - Supervisor code: `src/main/java/com/agentrunner/`
 - Ops runtime root (after `mvn package`): `runtime/` — workspace notes in `runtime/AGENTS.md`
-- Fleet admin contract: `docs/FLEET-WORKFLOWS.md`, `docs/FLEET-UI.md`; implementer skill: `.agents/skills/fleet-admin-workflows/SKILL.md`
+- Fleet admin contract: `docs/FLEET-WORKFLOWS.md`, `docs/FLEET-UI.md`
 - Docker: `docker/`; service script sources: `service/`
 
 ## Running and verifying
@@ -35,3 +35,7 @@ Cursor Agent Helper — Java 21/Maven supervisor for Cursor My Machines workers 
 
 
 <!-- /bmad:context -->
+
+## Local agent skills
+
+Restore packs pinned in `skills-lock.json` with `scripts/setup-dev-skills.ps1` (Windows) or `bash scripts/setup-dev-skills.sh`. Do not commit `.agents/skills/`. Details: `docs/DEV-SETUP.md`.

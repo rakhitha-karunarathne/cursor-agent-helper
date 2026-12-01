@@ -12,6 +12,10 @@ docker/.env
 # Machine-local Cursor hooks (absolute paths)
 .cursor/hooks.json
 
+# Agent skills restored from skills-lock.json (see docs/DEV-SETUP.md)
+.agents/skills/
+.cursor/skills/
+
 # IDE
 .idea/
 *.iml
