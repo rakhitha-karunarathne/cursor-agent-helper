@@ -21,3 +21,4 @@ npx --yes skills@1.9.1 experimental_install -a cursor --frozen-lockfile
 
 echo "==> Done. Skills are under .agents/skills/ (gitignored)."
 echo "    Optional next step in Cursor: ask BMad to run setup if _bmad/ needs refresh."
+echo "    Retention: never delete _bmad-output/ or UI mockups under it; this script does not touch them."
