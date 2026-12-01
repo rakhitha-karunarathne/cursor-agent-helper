@@ -13,6 +13,7 @@ docker/.env
 .cursor/hooks.json
 
 # Agent skills restored from skills-lock.json (see docs/DEV-SETUP.md)
+# Regenerable via scripts/setup-dev-skills.* — not project planning artifacts.
 .agents/skills/
 .cursor/skills/
 
@@ -30,6 +31,26 @@ docker/.env
 # Legacy / accidental roots (use runtime/ instead)
 /state/
 /workers/
+
+# ---------------------------------------------------------------------------
+# Non-regenerable project artifacts — MUST stay tracked.
+# Do not add ignore rules for these trees. Negations below defeat accidental
+# broader patterns (e.g. *.html, **/mockups/, *_bmad*).
+# Regenerable/local-only (OK to ignore): .agents/skills/, _bmad/render/* (skill
+# render cache; see _bmad/render/.gitignore), _bmad/custom/*.user.toml.
+# ---------------------------------------------------------------------------
+!/_bmad-output/
+!/_bmad-output/**
+!/_bmad/config.toml
+!/_bmad/custom/.gitignore
+!/_bmad/method/
+!/_bmad/method/**
+!/_bmad/scripts/
+!/_bmad/scripts/**
+!/_bmad/render/.gitignore
+# UX / design mockups under method output (not skill-render cache)
+!/_bmad-output/**/mockups/
+!/_bmad-output/**/mockups/**
 
 # Runtime structure is tracked via .gitkeep only.
 # Do not version config, logs, state, data, checkouts, or published binaries/scripts.
